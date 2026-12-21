@@ -330,6 +330,7 @@ var YGFIGS = {};
 var TOPIC_INFO = { f: {}, s: {} };
 var ROUND_INFO = { f: {}, s: {} };
 var GRADES = {};
+var PICKS = {};
 var BOOKS = {};
 var EXPLAINS = {};
 var BUILTIN_EXPLAINS = {
@@ -499,7 +500,7 @@ function buildYegam() {
 }
 
 function loadStorage() {
-  GRADES = {}; BOOKS = {}; EXPLAINS = {}; S.font = 'm';
+  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; S.font = 'm';
   try {
     var n = LS.length;
     for (var i = 0; i < n; i++) {
@@ -514,6 +515,9 @@ function loadStorage() {
       } else if (k.indexOf('exp:') === 0) {
         var er = k.slice(4);
         if (v && ITEMS[er]) EXPLAINS[er] = v;
+      } else if (k.indexOf('p:') === 0) {
+        var pr = k.slice(2);
+        if (ITEMS[pr] && /^[0-4]$/.test(String(v))) PICKS[pr] = parseInt(v, 10);
       } else if (ITEMS[k] && (v === 'o' || v === 'x')) {
         GRADES[k] = v;
       }
@@ -646,6 +650,7 @@ function syncApplyRemote(P) {
     var prevExp = curRef0 ? (EXPLAINS[curRef0] || '') : '';
     loadStorage();
     if (S.screen === 'q') {
+      S.picked = pickOf(curRef0);
       if (curRef0 && (EXPLAINS[curRef0] || '') !== prevExp) {
         /* 지금 보는 문제에 설명 도표 연결이 새로 붙었거나 바뀌면 문제 화면을 다시 그린다 */
         try { render(); applyReveal(false); } catch (e) {}
@@ -1370,7 +1375,7 @@ function openQuestion(idx) {
   if (idx < 0 || idx >= S.list.length) return;
   S.idx = idx; S.screen = 'q';
   var ref = S.list[idx];
-  S.picked = null;
+  S.picked = pickOf(ref);
   S.revealed = !!GRADES[ref];
   try { SS.setItem('last', JSON.stringify({ ref: ref, ctx: S.ctx })); } catch (e) {}
   render();
@@ -1431,12 +1436,23 @@ function goBack() {
 }
 
 /* ---------- state changes ---------- */
+function pickOf(ref) {
+  return Object.prototype.hasOwnProperty.call(PICKS, ref) ? PICKS[ref] : null;
+}
 function saveGrade(ref, v) {
   if (!ref || !ITEMS[ref]) return;
   if (v !== 'o' && v !== 'x') return;
   GRADES[ref] = v;
   try { LS.setItem(ref, v); } catch (e) {}
   stampSyncKey(ref);
+}
+function savePick(ref, i) {
+  if (!ref || !ITEMS[ref]) return;
+  var n = parseInt(i, 10);
+  if (!(n >= 0 && n <= 4)) return;
+  PICKS[ref] = n;
+  try { LS.setItem('p:' + ref, String(n)); } catch (e) {}
+  stampSyncKey('p:' + ref);
 }
 function pickOption(i) {
   var ref = S.list[S.idx];
@@ -1446,6 +1462,7 @@ function pickOption(i) {
   if (S.revealed || GRADES[ref]) return;
   var correct = '①②③④'.indexOf(it.answer);
   S.picked = i;
+  savePick(ref, i);
   saveGrade(ref, i === correct ? 'o' : 'x');
   S.revealed = true;
   applyReveal(true);
