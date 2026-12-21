@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261222T064501";
+window.BUILD_ID = "20261222T071430";
 (function () {
   /* PC 빌드 전용: version.json을 캐시 없이 받아 원격 build가 다르면 ?v=<원격 build>로 한 번만 새로 연다.
      (build_pages.py가 심음. 폰 미니앱 원본에는 없음) */
@@ -159,6 +159,22 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .ghmsg { margin: 10px 0 0; font-size: .84rem; line-height: 1.5; color: var(--quiet); }
 .ghmsg.err { color: var(--red); font-weight: 700; }
 .btn-key:disabled, .segbtn:disabled { opacity: .45; cursor: default; }
+/* ---------- 문제 기록 초기화 ---------- */
+.resetbtn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 0 18px; border: 2px solid var(--red); border-radius: 14px; background: var(--card); color: var(--red); font-size: 1rem; font-weight: 800; cursor: pointer; transition: transform .12s ease-out; }
+.resetbtn:active { transform: scale(.97); }
+.resetmsg { margin: 10px 0 0; font-size: .86rem; font-weight: 700; line-height: 1.5; color: var(--green); }
+.resetmodal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.resetbg { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+.resetcard { position: relative; width: 100%; max-width: 420px; padding: 22px 20px 20px; border-radius: var(--radius); background: var(--card); box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+.resettitle { font-size: 1.15rem; font-weight: 800; line-height: 1.3; }
+.resettext { margin-top: 10px; font-size: .95rem; line-height: 1.55; color: var(--text); }
+.resettext.sub { margin-top: 8px; font-size: .82rem; line-height: 1.55; color: var(--quiet); }
+.resetbtns { display: flex; gap: 10px; margin-top: 18px; }
+.resetbtns button { flex: 1; min-height: 54px; border: 0; border-radius: 14px; font-size: 1rem; font-weight: 800; cursor: pointer; transition: transform .12s ease-out; }
+.resetbtns button:active { transform: scale(.97); }
+.resetcancel { background: var(--fill); color: var(--text); }
+.resetok { background: var(--red-solid); color: #FFFFFF; }
+/* ---------- 문제 기록 초기화 끝 ---------- */
 .fineprint { margin-top: 22px; font-size: .8rem; color: var(--quiet); line-height: 1.6; }
 .fineprint p + p { margin-top: 4px; }
 @media (min-width: 700px) {
@@ -349,14 +365,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261222T064501"></script>
-<script src="data-silgi.js?v=20261222T064501"></script>
-<script src="data-yegam.js?v=20261222T064501"></script>
-<script src="figs-1.js?v=20261222T064501"></script>
-<script src="figs-2.js?v=20261222T064501"></script>
-<script src="figs-3.js?v=20261222T064501"></script>
-<script src="figs-4.js?v=20261222T064501"></script>
-<script src="progress.js?v=20261222T064501"></script>
+<script src="data-filgi.js?v=20261222T071430"></script>
+<script src="data-silgi.js?v=20261222T071430"></script>
+<script src="data-yegam.js?v=20261222T071430"></script>
+<script src="figs-1.js?v=20261222T071430"></script>
+<script src="figs-2.js?v=20261222T071430"></script>
+<script src="figs-3.js?v=20261222T071430"></script>
+<script src="figs-4.js?v=20261222T071430"></script>
+<script src="progress.js?v=20261222T071430"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -418,7 +434,7 @@ var S = {
   screen: 'home', exam: null, mode: 'topic', ctx: null, list: [], idx: 0,
   revealed: false, picked: null, font: 'm', query: '', searchMsg: '',
   searchResults: null, searchTruncated: false, menuScroll: 0, listScroll: 0,
-  drafts: {}, ghMsg: '', ghErr: false, ghBusy: false
+  drafts: {}, ghMsg: '', ghErr: false, ghBusy: false, resetAsk: false, resetMsg: ''
 };
 
 /* ---------- helpers ---------- */
@@ -637,7 +653,12 @@ function localSyncValues() {
   return out;
 }
 /* 원격·로컬 기록을 합친다. 키는 합집합, 같은 키의 값이 다르면 stamp가 더 새로운 쪽을 쓴다.
-   stamp가 같거나 둘 다 없으면 값이 큰 쪽으로 정해 어느 쪽에서 합쳐도 결과가 같다. */
+   stamp가 같거나 둘 다 없으면 빈 값 ''(문제 초기화 같은 삭제 표시)이 이기고, 그 밖에는 값이 큰 쪽으로 정해 어느 쪽에서 합쳐도 결과가 같다. */
+function syncTieLocal(lval, rval) {
+  if (lval === '' && rval !== '') return true;
+  if (rval === '' && lval !== '') return false;
+  return lval >= rval;
+}
 function syncMergeProgress(remote, local) {
   var rv = (remote && remote.values) || {}, rs = (remote && remote.stamps) || {};
   var lv = (local && local.values) || {}, ls = (local && local.stamps) || {};
@@ -660,10 +681,10 @@ function syncMergeProgress(remote, local) {
     } else {
       conflicts++;
       var tmR = syncStampMs(rst), tmL = syncStampMs(lst), useLocal;
-      if (tmR < 0 && tmL < 0) useLocal = lval >= rval;
+      if (tmR < 0 && tmL < 0) useLocal = syncTieLocal(lval, rval);
       else if (tmR < 0) useLocal = true;
       else if (tmL < 0) useLocal = false;
-      else useLocal = tmL > tmR ? true : (tmL < tmR ? false : lval >= rval);
+      else useLocal = tmL > tmR ? true : (tmL < tmR ? false : syncTieLocal(lval, rval));
       if (useLocal) {
         values[k] = lval; localWins++;
         if (lst) stamps[k] = lst; else if (rst) stamps[k] = rst;
@@ -759,6 +780,88 @@ function syncInitFromRemote() {
     return;
   }
   syncFetchRemote();
+}
+
+/* ---------- 문제 기록 초기화 ----------
+   지우는 것: 채점(ref='o'/'x')·고른 보기(p:<ref>='0'~'4')·답안 초안·이어서 보기 위치.
+   남기는 것: 해설 도표 연결(exp:<ref>), 도표 파일(explain/*.png), 해설 데이터,
+              다시 볼 문제 표시(b:<ref>), ask:*(설명 요청·모니터링·마지막 문제), pref:font, gh:토큰, sync:meta.
+   지운 키는 removeItem 하지 않고 빈 값 '' + 새 stamp로 남긴다. 그래야 'GitHub에 올리기'와
+   병합(같은 키는 최신 stamp 우선)에서 다른 기기의 옛 채점 기록이 되살아나지 않는다. */
+function resetProblemKeys() {
+  /* 지금 저장된 문제 풀이 기록 중 값이 있는 키만 모은다(이미 빈 값인 흔적은 다시 건드리지 않는다) */
+  var out = [];
+  try {
+    var n = LS.length;
+    for (var i = 0; i < n; i++) {
+      var k = LS.key(i);
+      if (!k) continue;
+      var v = String(LS.getItem(k));
+      if (ITEMS[k] && (v === 'o' || v === 'x')) out.push(k);
+      else if (k.indexOf('p:') === 0 && ITEMS[k.slice(2)] && /^[0-4]$/.test(v)) out.push(k);
+    }
+  } catch (e) {}
+  out.sort();
+  return out;
+}
+function resetExplainCount() {
+  /* 해설 도표 연결 수(폰: exp:* 저장값, PC 웹: 빌드 내장 BUILTIN_EXPLAINS 포함) */
+  var n = 0;
+  for (var r in EXPLAINS) if (Object.prototype.hasOwnProperty.call(EXPLAINS, r) && EXPLAINS[r]) n++;
+  return n;
+}
+function resetStampNow(meta, keys) {
+  /* 지운 키의 옛 stamp보다 반드시 더 새로운 시각을 쓴다(기기 시계가 조금 어긋나도 초기화가 이기게) */
+  var ms = Date.parse(syncNowIso());
+  if (isNaN(ms)) ms = 0;
+  var st = (meta && meta.stamps) || {};
+  for (var i = 0; i < keys.length; i++) {
+    var t = syncStampMs(st[keys[i]]);
+    if (t >= ms) ms = t + 1000;
+  }
+  try { return new Date(ms).toISOString(); } catch (e) { return syncNowIso(); }
+}
+function resetProblemRecords() {
+  var keys = resetProblemKeys();
+  var meta = readSyncMeta();
+  var stamp = resetStampNow(meta, keys);
+  for (var i = 0; i < keys.length; i++) {
+    try { LS.setItem(keys[i], ''); } catch (e) {}
+    meta.stamps[keys[i]] = stamp;
+  }
+  if (keys.length) writeSyncMeta(meta);
+  /* 화면·세션의 풀이 진행 상태도 비운다 */
+  S.drafts = {};
+  S.picked = null;
+  S.revealed = false;
+  try { SS.removeItem('last'); } catch (e2) {}
+  loadStorage();
+  return { cleared: keys.length, explains: resetExplainCount() };
+}
+function doProblemReset() {
+  var r = resetProblemRecords();
+  if (!r.cleared) return '초기화할 문제 기록이 없어요 · 해설 도표 ' + r.explains + '개는 그대로예요';
+  return '문제 기록 ' + r.cleared + '개를 초기화했어요 · 해설 도표 ' + r.explains + '개는 그대로예요';
+}
+function resetSectionHtml() {
+  var h = '<section class="setting" id="resetsec"><div class="setting-title">문제 기록 초기화</div>';
+  h += '<p class="setting-note">푼 문제 기록(맞음·틀림, 고른 보기, 답안 초안)을 모두 지우고 처음 상태로 되돌려요. 피클이 만든 해설 도표와 설명, ‘다시 볼 문제’ 표시는 그대로 남아요.</p>';
+  h += '<button type="button" class="resetbtn" data-act="resetask">문제 기록 초기화</button>';
+  if (S.resetMsg) h += '<p class="resetmsg" id="resetmsg" role="status">' + esc(S.resetMsg) + '</p>';
+  h += '</section>';
+  return h;
+}
+function resetModalHtml() {
+  return '<div class="resetmodal" id="resetmodal" role="dialog" aria-modal="true" aria-labelledby="resettitle">' +
+    '<div class="resetbg" data-act="resetcancel" aria-hidden="true"></div>' +
+    '<div class="resetcard">' +
+    '<h2 class="resettitle" id="resettitle">문제 기록 초기화</h2>' +
+    '<p class="resettext">푼 문제 기록을 모두 지웁니다.<br>해설 도표와 설명은 그대로 남습니다.</p>' +
+    '<p class="resettext sub">지우는 것: 맞음·틀림 결과, 고른 보기, 답안 초안<br>남는 것: 피클이 그린 해설 도표와 설명, 다시 볼 문제 표시</p>' +
+    '<div class="resetbtns">' +
+    '<button type="button" class="resetcancel" data-act="resetcancel">취소</button>' +
+    '<button type="button" class="resetok" data-act="resetconfirm">초기화</button>' +
+    '</div></div></div>';
 }
 
 /* ---------- search ---------- */
@@ -1088,6 +1191,7 @@ function viewHome() {
   html += '<section class="setting"><div class="setting-title">글씨 크기</div><div class="seg" role="group" aria-label="글씨 크기">' +
     fontBtn('s', '보통') + fontBtn('m', '크게') + fontBtn('l', '아주 크게') + '</div></section>';
   html += ghSectionHtml();
+  html += resetSectionHtml(); // 문제 기록 초기화
   html += '<div class="fineprint">' +
     '<p>• 필기: 2023년 1회 ~ 2026년 3회, 12회차 1,125문항 (2026년 3회는 복원된 25문항)</p>' +
     '<p>• 실기: 2023년 1회 ~ 2026년 3회, 12회차 240문항</p>' +
@@ -1398,7 +1502,7 @@ function render() {
   else if (S.screen === 'list') html = viewList();
   else html = viewQuestion();
   holdAsk();
-  app.innerHTML = html;
+  app.innerHTML = html + (S.resetAsk ? resetModalHtml() : '');
   document.documentElement.setAttribute('data-font', S.font);
   app.className = (S.screen === 'q') ? 'has-bottom-nav' : '';
 }
@@ -2413,6 +2517,14 @@ function onClick(e) {
     toggleFigZoom(el);
   } else if (act === 'font') {
     setFont(el.getAttribute('data-v'));
+  } else if (act === 'resetask') {
+    S.resetAsk = true; S.resetMsg = ''; render();
+  } else if (act === 'resetcancel') {
+    S.resetAsk = false; render();
+  } else if (act === 'resetconfirm') {
+    S.resetAsk = false; S.resetMsg = doProblemReset(); render();
+    var rsec = document.getElementById('resetsec');
+    if (rsec && rsec.scrollIntoView) { try { rsec.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
   }
 }
 function onSubmit(e) {
