@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261222T083641";
+window.BUILD_ID = "20261222T084432";
 (function () {
   /* PC 빌드 전용: version.json을 캐시 없이 받아 원격 build가 다르면 ?v=<원격 build>로 한 번만 새로 연다.
      (build_pages.py가 심음. 폰 미니앱 원본에는 없음) */
@@ -219,8 +219,6 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .mixbtn:disabled:active { transform: none; }
 .mixbar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 12px 10px 14px; border-radius: 12px; background: var(--green-bg); color: var(--green); }
 .mixnote { flex: 1; min-width: 0; font-size: .86rem; font-weight: 800; line-height: 1.4; }
-.mixres { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--card); color: var(--text); font-size: .84rem; font-weight: 800; white-space: nowrap; cursor: pointer; transition: transform .12s ease-out; }
-.mixres:active { transform: scale(.96); }
 /* ---------- 문제 순서 Random 섞기 끝 ---------- */
 .qrow { align-items: flex-start; }
 .qrow .qnum { flex: none; min-width: 2.2em; padding-top: 2px; font-size: 1.05rem; font-weight: 800; color: var(--quiet); text-align: right; }
@@ -378,14 +376,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261222T083641"></script>
-<script src="data-silgi.js?v=20261222T083641"></script>
-<script src="data-yegam.js?v=20261222T083641"></script>
-<script src="figs-1.js?v=20261222T083641"></script>
-<script src="figs-2.js?v=20261222T083641"></script>
-<script src="figs-3.js?v=20261222T083641"></script>
-<script src="figs-4.js?v=20261222T083641"></script>
-<script src="progress.js?v=20261222T083641"></script>
+<script src="data-filgi.js?v=20261222T084432"></script>
+<script src="data-silgi.js?v=20261222T084432"></script>
+<script src="data-yegam.js?v=20261222T084432"></script>
+<script src="figs-1.js?v=20261222T084432"></script>
+<script src="figs-2.js?v=20261222T084432"></script>
+<script src="figs-3.js?v=20261222T084432"></script>
+<script src="figs-4.js?v=20261222T084432"></script>
+<script src="progress.js?v=20261222T084432"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -952,9 +950,10 @@ function listInfo(ctx) {
 }
 
 /* ---------- 문제 순서 Random 섞기 ----------
+   섞기는 '안 푼 문제' 묶음에만 적용하고, 틀린 문제·맞힌 문제 묶음은 Random이 켜져 있어도 항상 최근에 채점한 순서 그대로 둔다.
    섞인 순서는 배열로 저장하지 않고 'mix:<ctx키>'에 숫자 시드만 저장한다(예: mix:f:topic:SD.1 = "1734...").
-   같은 시드 + 같은 원래 목록이면 폰·PC·다시 열기 모두 글자 그대로 같은 순서가 나온다(결정적 PRNG).
-   해제는 빈 값 '' + 새 stamp로 저장해 다른 기기에도 해제가 전달된다. */
+   같은 시드 + 같은 목록 + 같은 채점 상태면 폰·PC·다시 열기 모두 글자 그대로 같은 순서가 나온다(결정적 PRNG).
+   빈 값 ''(예전에 해제해 둔 값)이나 시드 없음은 Random 꺼짐으로 본다. */
 function mixCtxKey(ctx) {
   if (!ctx) return '';
   if (ctx.mode === 'topic') return ctx.exam + ':topic:' + ctx.code;
@@ -1009,15 +1008,14 @@ function gradeNoOf(ref) {
 }
 /* 지금 채점 상태로 세 묶음(안 푼 → 틀린 → 맞힌)을 만든다.
    안 푼 문제: 원래(문제 번호) 순서 그대로.
-   틀린 문제·맞힌 문제: 최근에 채점한 문제가 맨 위(최신순). stamp가 없는 옛 기록은 가장 오래된 것으로 보고,
-   stamp가 같으면 문제 번호 순(같은 번호면 원래 순서)으로 안정 정렬한다.
-   recent=false면 두 묶음도 원래 순서 그대로 둔다(Random 켜짐: 최근순 없이 묶음 안에서만 섞는다). */
-function solvedBuckets(refs, recent) {
+   틀린 문제·맞힌 문제: Random 켜짐과 관계없이 항상 최근에 채점한 문제가 맨 위(최신순).
+   stamp가 없는 옛 기록은 가장 오래된 것으로 보고, stamp가 같으면 문제 번호 순(같은 번호면 원래 순서)으로 안정 정렬한다. */
+function solvedBuckets(refs) {
   var stamps = (readSyncMeta().stamps) || {};
   var todo = [], wrong = [], ok = [];
   for (var i = 0; i < refs.length; i++) {
     var ref = refs[i], g = GRADES[ref];
-    var item = { ref: ref, i: i, t: recent ? gradeStampMs(stamps, ref) : 0, no: recent ? gradeNoOf(ref) : 0 };
+    var item = { ref: ref, i: i, t: gradeStampMs(stamps, ref), no: gradeNoOf(ref) };
     if (g === 'x') wrong.push(item);
     else if (g === 'o') ok.push(item);
     else todo.push(item);
@@ -1027,29 +1025,25 @@ function solvedBuckets(refs, recent) {
     if (a.no !== b.no) return a.no - b.no;
     return a.i - b.i;
   }
-  if (recent) { wrong.sort(byRecent); ok.sort(byRecent); }
+  wrong.sort(byRecent); ok.sort(byRecent);
   function refsOf(arr) { var out = []; for (var k = 0; k < arr.length; k++) out.push(arr[k].ref); return out; }
   return { todo: refsOf(todo), wrong: refsOf(wrong), ok: refsOf(ok) };
 }
 /* 목록의 최종 순서: 안 푼 묶음 → 틀린 묶음 → 맞힌 묶음.
-   seed가 있으면(Random) 최근순은 쓰지 않고 각 묶음 안만 시드 기반으로 결정적으로 섞는다
+   seed가 있으면(Random) '안 푼 문제' 묶음만 시드 기반으로 결정적으로 섞는다
    (같은 시드 + 같은 목록 + 같은 채점 상태 = 폰·PC가 글자 그대로 같은 순서).
-   seed가 없으면(Random 꺼짐) 틀린·맞힌 묶음을 최근에 채점한 순서로 정렬한다.
+   틀린 묶음·맞힌 묶음은 Random이 켜져 있어도 섞지 않고 항상 최근에 채점한 순서 그대로다.
+   seed가 없으면(Random 꺼짐) 안 푼 문제는 원래(문제 번호) 순서 그대로다.
    화면 목록과 '다음/이전 문제' 이동 순서가 모두 이 배열(S.list)을 따른다. */
 function orderedList(refs, seed) {
-  if (seed) {
-    var b = solvedBuckets(refs, false);
-    return mixShuffle(b.todo, seed + ':todo')
-      .concat(mixShuffle(b.wrong, seed + ':wrong'))
-      .concat(mixShuffle(b.ok, seed + ':ok'));
-  }
-  var r = solvedBuckets(refs, true);
-  return r.todo.concat(r.wrong, r.ok);
+  var b = solvedBuckets(refs);
+  var todo = seed ? mixShuffle(b.todo, seed + ':todo') : b.todo;
+  return todo.concat(b.wrong, b.ok);
 }
 function mixApply(ctx, refs) {
   return orderedList(refs, mixSeedOf(ctx) || '');
 }
-/* 목록 문맥의 문제 배열을 만든다(세 묶음 순서, Random이면 묶음 안 섞인 순서) */
+/* 목록 문맥의 문제 배열을 만든다(세 묶음 순서, Random이면 안 푼 묶음만 섞인 순서·틀린/맞힌은 최근순) */
 function listForCtx(ctx) { return mixApply(ctx, buildList(ctx)); }
 function sameOrder(a, b) {
   if (!a || !b || a.length !== b.length) return false;
@@ -1093,13 +1087,6 @@ function randomList() {
   }
   setMixSeed(S.ctx, seed);
   S.list = shuffled;
-  if (S.screen === 'list') { render(); window.scrollTo(0, 0); }
-}
-/* '처음 순서로': 섞인 시드 해제(빈 값 + 새 stamp) → 원래 목록·묶음 표시로 복귀 */
-function randomReset() {
-  if (!S.ctx) return;
-  setMixSeed(S.ctx, '');
-  S.list = listForCtx(S.ctx);
   if (S.screen === 'list') { render(); window.scrollTo(0, 0); }
 }
 /* 원격 동기화로 mix: 값이 바뀌었을 때 보고 있는 목록·문제 순서를 다시 맞춘다 */
@@ -1510,13 +1497,12 @@ function viewList() {
     html += '<p class="empty">보여 줄 문제가 없어요.</p>';
   } else {
     /* Random 켜짐이어도 세 묶음(안 푼 → 틀린 → 맞힌)과 헤더는 그대로 두고,
-       묶음 안 순서만 섞인 순서(S.list)를 따른다. Random 꺼짐이면 틀린·맞힌 묶음이 최근에 채점한 순서(최신 먼저). */
+       '안 푼 문제' 묶음만 섞인 순서(S.list)를 따르며, 틀린·맞힌 묶음은 최근에 채점한 순서(최신 먼저) 그대로다. */
     var order = orderBySolved(refs);
     var done = order.wrong + order.ok;
     if (mixSeed) {
       html += '<div class="mixbar" role="status">' +
-        '<span class="mixnote">무작위 순서' + (order.todo > 0 ? ' · 안 푼 문제 ' + order.todo : '') + '</span>' +
-        '<button type="button" class="mixres" data-act="randomreset">처음 순서로</button></div>';
+        '<span class="mixnote">무작위 순서' + (order.todo > 0 ? ' · 안 푼 문제 ' + order.todo : '') + '</span></div>';
     }
     if (order.todo > 0) {
       if (done > 0) html += '<p class="listmeta">안 푼 문제 ' + order.todo + '</p>';
@@ -1755,7 +1741,7 @@ function openFromSearch(i) {
 }
 function goBack() {
   if (S.screen === 'q') {
-    /* 문제를 풀고 목록으로 돌아오면 지금 채점 상태로 다시 묶는다(안 푼 → 틀린 → 맞힌, Random이면 묶음 안 섞인 순서) */
+    /* 문제를 풀고 목록으로 돌아오면 지금 채점 상태로 다시 묶는다(안 푼 → 틀린 → 맞힌, Random이면 안 푼 묶음만 섞인 순서·틀린/맞힌은 최근순) */
     if (S.ctx && S.ctx.mode !== 'search' && S.list && S.list.length) S.list = listForCtx(S.ctx);
     S.screen = 'list';
     render();
@@ -2699,8 +2685,6 @@ function onClick(e) {
     openQuestion(parseInt(el.getAttribute('data-idx'), 10));
   } else if (act === 'random') {
     randomList();
-  } else if (act === 'randomreset') {
-    randomReset();
   } else if (act === 'openres') {
     openFromSearch(parseInt(el.getAttribute('data-idx'), 10));
   } else if (act === 'back') {
