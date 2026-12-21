@@ -634,8 +634,17 @@ function syncApplyRemote(P) {
   var m = syncMergeProgress(remote, local);
   var changed = syncSaveMerged(m);
   if (changed) {
+    var curRef0 = (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
+    var prevExp = curRef0 ? (EXPLAINS[curRef0] || '') : '';
     loadStorage();
-    if (S.screen === 'q') { try { applyReveal(false); } catch (e) {} } else { render(); }
+    if (S.screen === 'q') {
+      if (curRef0 && (EXPLAINS[curRef0] || '') !== prevExp) {
+        /* 지금 보는 문제에 설명 도표 연결이 새로 붙었거나 바뀌면 문제 화면을 다시 그린다 */
+        try { render(); applyReveal(false); } catch (e) {}
+      } else {
+        try { applyReveal(false); } catch (e) {}
+      }
+    } else { render(); }
   }
   return { changed: changed, conflicts: m.conflicts };
 }
@@ -660,9 +669,16 @@ function syncFetchText(url) {
     }).catch(function () { return ''; });
   } catch (e) { return Promise.resolve(''); }
 }
-/* 폰 미니앱: 원격 progress.js를 받아 병합한다. 실패(오프라인·차단 등)해도 조용히 로컬로 동작 */
+/* 원격 progress.js를 받아 병합한다. 실패(오프라인·차단 등)해도 조용히 로컬로 동작.
+   - 폰 미니앱: 밖 주소(SYNC_URL)를 ?t= 캐시버스터로 받고, 막히면 백엔드 api/progress가 대신 받는다.
+   - PC 웹: 같은 사이트의 progress.js를 ?t= 캐시버스터로 새로 받는다(GitHub Pages CDN 캐시 우회). */
 function syncFetchRemote() {
-  if (SYNC_MODE !== 'phone') return Promise.resolve(false);
+  if (SYNC_MODE !== 'phone') {
+    return syncFetchText('progress.js?t=' + Date.now()).then(function (txt) {
+      var Pw = parseProgressText(txt);
+      return Pw ? syncApplyRemote(Pw) : { changed: 0, conflicts: 0 };
+    }).catch(function () { return { changed: 0, conflicts: 0 }; });
+  }
   return syncFetchText(SYNC_URL + '?t=' + Date.now()).then(function (txt) {
     var P = parseProgressText(txt);
     if (P) return syncApplyRemote(P);
@@ -676,9 +692,11 @@ function syncFetchRemote() {
 function syncInitFromRemote() {
   if (window.REMOTE_PROGRESS && typeof window.REMOTE_PROGRESS === 'object' && window.REMOTE_PROGRESS.values) {
     syncApplyRemote(window.REMOTE_PROGRESS);
+    /* 웹: script로 받은 판본은 CDN 캐시(최대 10분)일 수 있어 최신 progress.js를 한 번 더 받는다 */
+    if (SYNC_MODE === 'web') syncFetchRemote();
     return;
   }
-  if (SYNC_MODE === 'phone') syncFetchRemote();
+  syncFetchRemote();
 }
 
 /* ---------- search ---------- */
