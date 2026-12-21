@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261222T081427";
+window.BUILD_ID = "20261222T083641";
 (function () {
   /* PC 빌드 전용: version.json을 캐시 없이 받아 원격 build가 다르면 ?v=<원격 build>로 한 번만 새로 연다.
      (build_pages.py가 심음. 폰 미니앱 원본에는 없음) */
@@ -378,14 +378,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261222T081427"></script>
-<script src="data-silgi.js?v=20261222T081427"></script>
-<script src="data-yegam.js?v=20261222T081427"></script>
-<script src="figs-1.js?v=20261222T081427"></script>
-<script src="figs-2.js?v=20261222T081427"></script>
-<script src="figs-3.js?v=20261222T081427"></script>
-<script src="figs-4.js?v=20261222T081427"></script>
-<script src="progress.js?v=20261222T081427"></script>
+<script src="data-filgi.js?v=20261222T083641"></script>
+<script src="data-silgi.js?v=20261222T083641"></script>
+<script src="data-yegam.js?v=20261222T083641"></script>
+<script src="figs-1.js?v=20261222T083641"></script>
+<script src="figs-2.js?v=20261222T083641"></script>
+<script src="figs-3.js?v=20261222T083641"></script>
+<script src="figs-4.js?v=20261222T083641"></script>
+<script src="progress.js?v=20261222T083641"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -995,11 +995,61 @@ function mixShuffle(refs, seed) {
   for (var m = 0; m < n; m++) out[m] = refs[idx[m]];
   return out;
 }
-function mixApply(ctx, refs) {
-  var seed = mixSeedOf(ctx);
-  return seed ? mixShuffle(refs, seed) : refs;
+/* 채점 stamp(ms): sync:meta stamps[ref](채점 키 = ref). 없거나 읽을 수 없으면 -1(가장 오래된 기록) */
+function gradeStampMs(stamps, ref) {
+  var s = stamps ? stamps[ref] : '';
+  if (!s) return -1;
+  var t = Date.parse(String(s));
+  return isNaN(t) ? -1 : t;
 }
-/* 목록 문맥의 문제 배열을 만든다(섞인 시드가 있으면 그 순서) */
+function gradeNoOf(ref) {
+  var it = ITEMS[ref];
+  var n = it ? Number(it.no) : NaN;
+  return isNaN(n) ? 0 : n;
+}
+/* 지금 채점 상태로 세 묶음(안 푼 → 틀린 → 맞힌)을 만든다.
+   안 푼 문제: 원래(문제 번호) 순서 그대로.
+   틀린 문제·맞힌 문제: 최근에 채점한 문제가 맨 위(최신순). stamp가 없는 옛 기록은 가장 오래된 것으로 보고,
+   stamp가 같으면 문제 번호 순(같은 번호면 원래 순서)으로 안정 정렬한다.
+   recent=false면 두 묶음도 원래 순서 그대로 둔다(Random 켜짐: 최근순 없이 묶음 안에서만 섞는다). */
+function solvedBuckets(refs, recent) {
+  var stamps = (readSyncMeta().stamps) || {};
+  var todo = [], wrong = [], ok = [];
+  for (var i = 0; i < refs.length; i++) {
+    var ref = refs[i], g = GRADES[ref];
+    var item = { ref: ref, i: i, t: recent ? gradeStampMs(stamps, ref) : 0, no: recent ? gradeNoOf(ref) : 0 };
+    if (g === 'x') wrong.push(item);
+    else if (g === 'o') ok.push(item);
+    else todo.push(item);
+  }
+  function byRecent(a, b) {
+    if (b.t !== a.t) return b.t - a.t;
+    if (a.no !== b.no) return a.no - b.no;
+    return a.i - b.i;
+  }
+  if (recent) { wrong.sort(byRecent); ok.sort(byRecent); }
+  function refsOf(arr) { var out = []; for (var k = 0; k < arr.length; k++) out.push(arr[k].ref); return out; }
+  return { todo: refsOf(todo), wrong: refsOf(wrong), ok: refsOf(ok) };
+}
+/* 목록의 최종 순서: 안 푼 묶음 → 틀린 묶음 → 맞힌 묶음.
+   seed가 있으면(Random) 최근순은 쓰지 않고 각 묶음 안만 시드 기반으로 결정적으로 섞는다
+   (같은 시드 + 같은 목록 + 같은 채점 상태 = 폰·PC가 글자 그대로 같은 순서).
+   seed가 없으면(Random 꺼짐) 틀린·맞힌 묶음을 최근에 채점한 순서로 정렬한다.
+   화면 목록과 '다음/이전 문제' 이동 순서가 모두 이 배열(S.list)을 따른다. */
+function orderedList(refs, seed) {
+  if (seed) {
+    var b = solvedBuckets(refs, false);
+    return mixShuffle(b.todo, seed + ':todo')
+      .concat(mixShuffle(b.wrong, seed + ':wrong'))
+      .concat(mixShuffle(b.ok, seed + ':ok'));
+  }
+  var r = solvedBuckets(refs, true);
+  return r.todo.concat(r.wrong, r.ok);
+}
+function mixApply(ctx, refs) {
+  return orderedList(refs, mixSeedOf(ctx) || '');
+}
+/* 목록 문맥의 문제 배열을 만든다(세 묶음 순서, Random이면 묶음 안 섞인 순서) */
 function listForCtx(ctx) { return mixApply(ctx, buildList(ctx)); }
 function sameOrder(a, b) {
   if (!a || !b || a.length !== b.length) return false;
@@ -1034,11 +1084,11 @@ function randomList() {
   var prev = MIXES[ck] || '';
   var base = buildList(S.ctx);
   var seed = newMixSeed(prev);
-  var shuffled = mixShuffle(base, seed);
+  var shuffled = orderedList(base, seed);
   var tries = 0;
   while (prev && sameOrder(shuffled, S.list) && tries < 16) {
     seed = newMixSeed(seed);
-    shuffled = mixShuffle(base, seed);
+    shuffled = orderedList(base, seed);
     tries++;
   }
   setMixSeed(S.ctx, seed);
@@ -1446,29 +1496,28 @@ function viewSearch() {
 function viewList() {
   var ctx = S.ctx, info = listInfo(ctx), refs = S.list;
   var st = statsRefs(refs);
-  var mixSeed = mixSeedOf(ctx);
+  var canMix = ctx.mode !== 'search'; /* 찾은 문제 목록에는 Random 버튼을 두지 않는다 */
+  var mixSeed = canMix ? mixSeedOf(ctx) : '';
   var html = topbar('뒤로', ctx.mode === 'yg' ? '2027 예상문제' : (examName(ctx.exam) + ' 기출문제'), '');
   html += '<div class="listhead">';
   html += '<div class="list-top"><h1 class="list-title">' + esc(info.title) + '</h1>' +
-    '<button type="button" class="mixbtn' + (mixSeed ? ' on' : '') + '" data-act="random" aria-pressed="' + (mixSeed ? 'true' : 'false') + '"' + (refs.length < 2 ? ' disabled' : '') + '>Random</button></div>';
+    (canMix ? '<button type="button" class="mixbtn' + (mixSeed ? ' on' : '') + '" data-act="random" aria-pressed="' + (mixSeed ? 'true' : 'false') + '"' + (refs.length < 2 ? ' disabled' : '') + '>Random</button>' : '') + '</div>';
   html += '<p class="list-sub">' + esc(info.sub) + ' · ' + refs.length + '문항</p>';
   html += '<p class="list-prog">' + (st.solved ? ('푼 문제 ' + st.solved + ' · 맞힌 문제 ' + st.correct) : '아직 푼 문제가 없어요') + '</p>';
   if (info.oos) html += oosBoxHtml(info.oos);
   html += '</div>';
   if (!refs.length) {
     html += '<p class="empty">보여 줄 문제가 없어요.</p>';
-  } else if (mixSeed) {
-    /* Random 모드: 섞인 순서 그대로 한 덩어리로 보여 준다(묶음 헤더 없음) */
-    var morder = orderBySolved(refs);
-    html += '<div class="mixbar" role="status">' +
-      '<span class="mixnote">무작위 순서' + (morder.todo > 0 ? ' · 안 푼 문제 ' + morder.todo : '') + '</span>' +
-      '<button type="button" class="mixres" data-act="randomreset">처음 순서로</button></div>';
-    html += '<div class="rows">';
-    for (var mr = 0; mr < refs.length; mr++) html += qRow(refs[mr], mr);
-    html += '</div>';
   } else {
+    /* Random 켜짐이어도 세 묶음(안 푼 → 틀린 → 맞힌)과 헤더는 그대로 두고,
+       묶음 안 순서만 섞인 순서(S.list)를 따른다. Random 꺼짐이면 틀린·맞힌 묶음이 최근에 채점한 순서(최신 먼저). */
     var order = orderBySolved(refs);
     var done = order.wrong + order.ok;
+    if (mixSeed) {
+      html += '<div class="mixbar" role="status">' +
+        '<span class="mixnote">무작위 순서' + (order.todo > 0 ? ' · 안 푼 문제 ' + order.todo : '') + '</span>' +
+        '<button type="button" class="mixres" data-act="randomreset">처음 순서로</button></div>';
+    }
     if (order.todo > 0) {
       if (done > 0) html += '<p class="listmeta">안 푼 문제 ' + order.todo + '</p>';
       html += '<div class="rows">';
@@ -1706,6 +1755,8 @@ function openFromSearch(i) {
 }
 function goBack() {
   if (S.screen === 'q') {
+    /* 문제를 풀고 목록으로 돌아오면 지금 채점 상태로 다시 묶는다(안 푼 → 틀린 → 맞힌, Random이면 묶음 안 섞인 순서) */
+    if (S.ctx && S.ctx.mode !== 'search' && S.list && S.list.length) S.list = listForCtx(S.ctx);
     S.screen = 'list';
     render();
     window.scrollTo(0, S.listScroll || 0);
@@ -1735,12 +1786,24 @@ function goBack() {
 function pickOf(ref) {
   return Object.prototype.hasOwnProperty.call(PICKS, ref) ? PICKS[ref] : null;
 }
+/* 채점 기록의 stamp: 지금 시각. 그 키의 이전 stamp(초기화·다른 기기의 미래 시각 기록)보다 반드시 더 새로 남긴다 */
+function stampGradeKey(ref) {
+  var m = readSyncMeta();
+  var prev = syncStampMs(m.stamps[ref]);
+  var ms = Date.parse(syncNowIso());
+  if (isNaN(ms)) ms = 0;
+  if (prev >= ms) ms = prev + 1000;
+  var iso;
+  try { iso = new Date(ms).toISOString(); } catch (e) { iso = syncNowIso(); }
+  m.stamps[ref] = iso;
+  writeSyncMeta(m);
+}
 function saveGrade(ref, v) {
   if (!ref || !ITEMS[ref]) return;
   if (v !== 'o' && v !== 'x') return;
   GRADES[ref] = v;
   try { LS.setItem(ref, v); } catch (e) {}
-  stampSyncKey(ref);
+  stampGradeKey(ref);
 }
 function savePick(ref, i) {
   if (!ref || !ITEMS[ref]) return;
