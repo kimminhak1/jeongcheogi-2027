@@ -259,6 +259,7 @@ pre.code { margin: 12px 0 0; padding: 14px; border-radius: 12px; background: var
 .asklink { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 0 18px; border-radius: 14px; background: var(--fill); color: var(--text); font-size: .95rem; font-weight: 800; text-align: center; text-decoration: none; cursor: pointer; transition: transform .12s ease-out; }
 .asklink:active { transform: scale(.97); }
 .askwebmsg { text-align: center; }
+.askwebmsg.err { color: var(--red); font-weight: 700; }
 #askhold { display: none; }
 
 /* ---------- silgi content ---------- */
@@ -1522,10 +1523,12 @@ function ghConnect() {
       S.ghErr = true;
     }
     render();
+    try { ghIdleCheck(); } catch (e4) {}
   }).catch(function () {
     S.ghBusy = false;
     try { LS.removeItem(GH_TOKEN_KEY); } catch (e3) {}
     S.ghMsg = ghErrText(0); S.ghErr = true; render();
+    try { ghIdleCheck(); } catch (e5) {}
   });
 }
 function ghDisconnect() {
@@ -1569,18 +1572,33 @@ function ghMergeAll(remotes, local) {
   for (var i = 0; i < remotes.length; i++) acc = syncMergeProgress(remotes[i], acc);
   return syncMergeProgress(acc, local);
 }
-function ghUpload() {
+/* 'GitHub에 올리기'와, 문제 화면의 '피클에게 이 문제 설명 듣기'가 누르는 즉시 부르는 자동 올리기가
+   같은 경로를 쓴다. opts.quiet=true면 홈의 GitHub 상태 문구(S.ghMsg·S.ghErr)는 건드리지 않고
+   결과만 opts.done(res)로 돌려준다(요청 버튼 아래 문구와 홈 상태 문구가 서로 덮어쓰지 않게). */
+function ghUpload(opts) {
+  opts = opts || {};
+  var quiet = !!opts.quiet;
+  function finish(res) { if (opts.done) { try { opts.done(res); } catch (e0) {} } }
   var tk = ghToken();
   if (!tk) {
-    S.ghMsg = '먼저 GitHub 토큰을 넣고 ‘연결’을 눌러 주세요.';
-    S.ghErr = true; render();
-    var focused = document.getElementById('ghtoken');
-    if (focused && focused.focus) { try { focused.focus(); } catch (e) {} }
+    if (!quiet) {
+      S.ghMsg = '먼저 GitHub 토큰을 넣고 ‘연결’을 눌러 주세요.';
+      S.ghErr = true; render();
+      var focused = document.getElementById('ghtoken');
+      if (focused && focused.focus) { try { focused.focus(); } catch (e) {} }
+    }
+    finish({ ok: false, code: 'no_token', reason: 'GitHub 토큰이 연결돼 있지 않아요' });
     return;
   }
-  if (S.ghBusy) return;
-  S.ghBusy = true; S.ghErr = false;
-  S.ghMsg = 'GitHub에서 최신 기록을 불러와 합치는 중이에요…';
+  if (S.ghBusy) {
+    finish({ ok: false, code: 'busy', reason: '이미 GitHub에 올리는 중이에요' });
+    return;
+  }
+  S.ghBusy = true;
+  if (!quiet) {
+    S.ghErr = false;
+    S.ghMsg = 'GitHub에서 최신 기록을 불러와 합치는 중이에요…';
+  }
   render();
   var localCount = Object.keys(localSyncValues()).length;
   var tries = 0, lastFail = null, saved = {};
@@ -1634,26 +1652,55 @@ function ghUpload() {
   attempt().then(function (res) {
     S.ghBusy = false;
     if (res.ok) {
-      try { syncSaveMerged(res.merged); } catch (e) {}
+      var sentAsk = (res.merged.values || {})[ASK_WEB_KEY] || '';
+      var mergedNow = res.merged;
+      /* 올리는 사이 새로 바뀐 로컬 기록(새로 담은 ask:web 요청 등)을 잃지 않게 다시 합쳐 저장한다 */
+      if (quiet) { try { mergedNow = ghAbsorbLocal(res.merged); } catch (e4) { mergedNow = res.merged; } }
+      try { syncSaveMerged(mergedNow); } catch (e) {}
       try { loadStorage(); } catch (e2) {}
-      var total = Object.keys(res.merged.values || {}).length;
-      S.ghMsg = '최신 기록에 합쳐 올렸어요 · 기록 ' + total + '개 · main·gh-pages';
-      S.ghErr = false;
+      if (!quiet) {
+        var total = Object.keys(mergedNow.values || {}).length;
+        S.ghMsg = '최신 기록에 합쳐 올렸어요 · 기록 ' + total + '개 · main·gh-pages';
+        S.ghErr = false;
+        /* 수동 올리기가 성공했으면 예전 자동 올리기 실패 표시는 지운다 */
+        if (S.askWebFlash && S.askWebFlash.err) S.askWebFlash = null;
+        askWebResults = {};
+      }
       render();
+      finish({ ok: true, merged: mergedNow, sentAsk: sentAsk });
+      try { ghIdleCheck(); } catch (e6) {}
       return;
     }
     var lf = lastFail || { branches: GH_BRANCHES.slice(), status: 0 };
     var totalFail = (lf.merged && lf.merged.values) ? Object.keys(lf.merged.values).length : localCount;
     var reason = ghErrText(lf.status);
-    if (lf.oks && lf.oks.length) {
-      S.ghMsg = lf.oks.join('·') + '에는 올라갔어요. ' + lf.branches.join('·') + '에는 못 올렸어요 — ' + reason +
-        ' · 기록 ' + totalFail + '개가 ' + lf.branches.join('·') + '에 아직 안 올라갔어요';
-    } else {
-      S.ghMsg = '올리지 못했어요 — ' + reason + ' · main·gh-pages 둘 다 안 올라갔어요 · 기록 ' + localCount + '개가 아직 안 올라갔어요';
+    if (!quiet) {
+      if (lf.oks && lf.oks.length) {
+        S.ghMsg = lf.oks.join('·') + '에는 올라갔어요. ' + lf.branches.join('·') + '에는 못 올렸어요 — ' + reason +
+          ' · 기록 ' + totalFail + '개가 ' + lf.branches.join('·') + '에 아직 안 올라갔어요';
+      } else {
+        S.ghMsg = '올리지 못했어요 — ' + reason + ' · main·gh-pages 둘 다 안 올라갔어요 · 기록 ' + localCount + '개가 아직 안 올라갔어요';
+      }
+      S.ghErr = true;
     }
-    S.ghErr = true;
     render();
+    finish({
+      ok: false, code: 'error', status: lf.status, reason: reason,
+      partial: (lf.oks && lf.oks.length) ? (lf.oks.join('·') + '에는 올라갔어요. ' + lf.branches.join('·') + '에는 못 올렸어요 — ' + reason) : ''
+    });
+    try { ghIdleCheck(); } catch (e7) {}
   });
+}
+/* 올리는 동안에만 로컬에서 바뀐 기록을 올린 결과에 합집합으로 다시 얹는다 */
+function ghAbsorbLocal(m) {
+  var localNow = { values: localSyncValues(), stamps: readSyncMeta().stamps };
+  askWebPreMergeAll([m], localNow);
+  return ghMergeAll([m], localNow);
+}
+/* 다른 GitHub 작업(수동 올리기·토큰 확인)이 끝났을 때 밀려 있던 자동 올리기를 이어서 실행 */
+function ghIdleCheck() {
+  if (S.ghBusy || askWebAutoBusy) return;
+  if (askWebRetryPending) { askWebRetryPending = false; webAskAutoUpload(askWebCurRef()); }
 }
 function ghB64Encode(text) {
   var bytes = new TextEncoder().encode(String(text));
@@ -1674,8 +1721,19 @@ function ghB64Decode(b64) {
    값 형식(문자열 하나): {"pending":[{"ref":"f:2025-2:4","at":"2026-12-22T04:10:00+09:00"}],"handled":[]}
    - pending: 아직 피클이 설명 도표를 만들지 않은 요청(대기열). 같은 문제를 다시 누르면 추가하지 않고 at만 새로 고침. */
 var ASK_WEB_KEY = 'ask:web';
-var ASK_WEB_MSG_NEW = '요청 담김 · GitHub에 올리기를 누르면 피클이 확인합니다';
-var ASK_WEB_MSG_OLD = '이미 담김 · GitHub에 올리기를 누르면 피클이 확인합니다';
+var ASK_WEB_MSG_SENDING = '요청 담김 · GitHub에 올리는 중…';
+var ASK_WEB_MSG_IDLE = '요청 담김 · 안 올라갔으면 홈의 ‘GitHub에 올리기’를 누르면 다시 올라가요';
+var ASK_WEB_MSG_DONE_TAIL = ' · 피클이 5분 안에 확인합니다 · ';
+var ASK_WEB_MSG_FAIL_TAIL = ' · 요청은 이 브라우저에 남아 있어요. 홈의 ‘GitHub에 올리기’를 다시 누르면 올라가요';
+var askWebResults = {};      /* ref -> { text, err } : 마지막 자동 올리기 결과(문제에 다시 들어왔을 때 보여 준다) */
+var askWebAutoBusy = false;  /* 요청 버튼이 부른 자동 올리기가 진행 중 */
+var askWebUploadRefs = null; /* 진행 중인 자동 올리기가 시작될 때 pending에 있던 ref 목록 */
+var askWebRetryPending = false; /* 진행 중에 새로 담긴 문제가 있어 끝난 뒤 한 번 더 올려야 함 */
+function askWebKstHm() {
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  var k = new Date(Date.now() + 9 * 3600 * 1000);
+  return p2(k.getUTCHours()) + ':' + p2(k.getUTCMinutes());
+}
 function askWebNowIso() {
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   var k = new Date(Date.now() + 9 * 3600 * 1000);
@@ -1810,16 +1868,67 @@ function askWebPreMergeAll(remotes, local) {
     objs[i].stamps[ASK_WEB_KEY] = st;
   }
 }
+function askWebPendingMap() {
+  var q = askWebLoad(), out = {}, i;
+  for (i = 0; i < q.pending.length; i++) out[q.pending[i].ref] = q.pending[i].at;
+  return out;
+}
+function askWebCurRef() {
+  return (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
+}
 function webAskSave() {
   var ref = (S.list && S.list[S.idx]) ? S.list[S.idx] : '';
   if (!ref) return;
   var q = askWebLoad();
-  var already = askWebHas(q, ref);
   q = askWebAdd(q, ref, askWebNowIso());
   askWebStore(q);
   try { stampSyncKey(ASK_WEB_KEY, syncNowIso()); } catch (e) {}
-  S.askWebFlash = { ref: ref, text: already ? ASK_WEB_MSG_OLD : ASK_WEB_MSG_NEW };
+  delete askWebResults[ref];
+  S.askWebFlash = { ref: ref, text: ASK_WEB_MSG_SENDING, err: false };
   webAskSyncUi();
+  webAskAutoUpload(ref);
+}
+/* 요청을 담으면 곧바로 'GitHub에 올리기'와 같은 경로(ghUpload)로 올린다.
+   진행 중이면 겹쳐 실행하지 않고, 올리는 사이 새 문제가 담겼을 때만 끝난 뒤 한 번 더 올린다. */
+function webAskAutoUpload(askRef) {
+  if (askWebAutoBusy) {
+    var now0 = askWebPendingMap(), r0;
+    for (r0 in now0) if (syncHas(now0, r0) && !(askWebUploadRefs && syncHas(askWebUploadRefs, r0))) {
+      askWebRetryPending = true;
+      break;
+    }
+    return;
+  }
+  if (S.ghBusy) {
+    /* 수동 'GitHub에 올리기'·토큰 확인이 진행 중이면 끝난 뒤 ghIdleCheck()가 이어서 올린다 */
+    askWebRetryPending = true;
+    return;
+  }
+  askWebAutoBusy = true;
+  askWebRetryPending = false;
+  askWebUploadRefs = askWebPendingMap();
+  ghUpload({ quiet: true, done: function (res) {
+    askWebAutoBusy = false;
+    askWebUploadRefs = null;
+    var cur = askWebCurRef(), ftext, sm = {}, i, now2;
+    if (res && res.ok) {
+      var dtext = 'GitHub에 올렸어요' + ASK_WEB_MSG_DONE_TAIL + askWebKstHm();
+      askWebResults[askRef] = { text: dtext, err: false };
+      if (S.askWebFlash && S.askWebFlash.ref === askRef) S.askWebFlash = { ref: askRef, text: dtext, err: false };
+      if (cur === askRef) { try { webAskSyncUi(); } catch (e0) {} }
+      /* 실제로 올라간 ask:web에 없는 새 요청이 로컬에 있으면 한 번 더 올린다 */
+      var sent = askWebParse(res.sentAsk).pending;
+      for (i = 0; i < sent.length; i++) sm[sent[i].ref] = 1;
+      now2 = askWebPendingMap();
+      for (var r2 in now2) if (syncHas(now2, r2) && !syncHas(sm, r2)) { askWebRetryPending = true; break; }
+    } else {
+      ftext = 'GitHub에 못 올렸어요 — ' + ((res && (res.partial || res.reason)) ? (res.partial || res.reason) : ghErrText(0)) + ASK_WEB_MSG_FAIL_TAIL;
+      askWebResults[askRef] = { text: ftext, err: true };
+      if (S.askWebFlash && S.askWebFlash.ref === askRef) S.askWebFlash = { ref: askRef, text: ftext, err: true };
+      if (cur === askRef) { try { webAskSyncUi(); } catch (e1) {} }
+    }
+    if (askWebRetryPending) { askWebRetryPending = false; webAskAutoUpload(askWebCurRef()); }
+  }});
 }
 function webAskSyncUi() {
   var ref = (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
@@ -1828,14 +1937,21 @@ function webAskSyncUi() {
   if (!ref || !m) { if (p && p.parentNode) p.parentNode.removeChild(p); return; }
   if (S.askWebFlash && S.askWebFlash.ref !== ref) S.askWebFlash = null;
   var pending = askWebHas(askWebLoad(), ref);
-  var text = pending ? (S.askWebFlash ? S.askWebFlash.text : ASK_WEB_MSG_OLD) : '';
+  var st = null;
+  if (pending) {
+    if (S.askWebFlash) st = S.askWebFlash;
+    else if (askWebResults[ref]) st = askWebResults[ref];
+    else st = { text: ASK_WEB_MSG_IDLE, err: false };
+  }
+  var text = st ? st.text : '';
   if (!text) { if (p && p.parentNode) p.parentNode.removeChild(p); return; }
   if (!p) {
     p = document.createElement('p');
     p.id = 'askwebmsg';
-    p.className = 'note askwebmsg';
     p.setAttribute('role', 'status');
   }
+  var cls = 'note askwebmsg' + (st && st.err ? ' err' : '');
+  if (p.className !== cls) p.className = cls;
   if (p.textContent !== text) p.textContent = text;
   if (p.parentNode !== m || m.lastChild !== p) m.appendChild(p);
 }
@@ -1869,7 +1985,9 @@ function webAskSyncUi() {
     return r;
   };
   var baseRender = render;
-  render = function () { baseRender(); try { webAskSyncUi(); } catch (e3) {} };
+  /* 올리기 상태가 바뀌면 문제 화면을 다시 그리므로(상단 GitHub 버튼 비활성 등), 다시 그린 뒤에도
+     채점 상태(오답이면 #askmount 보임)와 요청 문구가 그대로 남도록 applyGrades를 다시 적용한다. */
+  render = function () { baseRender(); try { if (S.screen === 'q') applyGrades(); } catch (e5) {} try { webAskSyncUi(); } catch (e3) {} };
   var baseGrades = applyGrades;
   applyGrades = function () { baseGrades(); try { webAskSyncUi(); } catch (e4) {} };
 })();
