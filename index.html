@@ -102,6 +102,13 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .setting-title { font-size: .95rem; font-weight: 700; margin-bottom: 10px; }
 .setting .backup-note { margin: 0 0 10px; font-size: .82rem; color: var(--quiet); line-height: 1.5; }
 #backupmsg { margin: 12px 0 0; }
+.ghrow { display: flex; gap: 8px; margin-top: 10px; }
+.ghrow .searchinput { flex: 1; min-width: 0; }
+.ghrow .btn-key { flex: none; padding: 0 18px; }
+.gh-actions { display: flex; gap: 8px; margin-top: 10px; }
+.gh-actions .segbtn, .gh-actions .btn-key { flex: 1; }
+.ghmsg { margin: 10px 0 0; font-size: .84rem; line-height: 1.5; color: var(--quiet); }
+.ghmsg.err { color: var(--red); font-weight: 700; }
 .seg { display: flex; gap: 8px; }
 .segbtn { flex: 1; min-height: 48px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--fill); font-size: .9rem; font-weight: 700; white-space: nowrap; cursor: pointer; transition: transform .12s ease-out; }
 .segbtn.on { background: var(--key); color: var(--on-key); }
@@ -351,7 +358,7 @@ var S = {
   screen: 'home', exam: null, mode: 'topic', ctx: null, list: [], idx: 0,
   revealed: false, picked: null, font: 'm', query: '', searchMsg: '',
   searchResults: null, searchTruncated: false, menuScroll: 0, listScroll: 0,
-  drafts: {}, backupMsg: ''
+  drafts: {}, backupMsg: '', ghMsg: '', ghErr: false, ghBusy: false
 };
 
 /* ---------- helpers ---------- */
@@ -507,19 +514,169 @@ function loadStorage() {
   }
 }
 
-/* 휴대폰 미니앱 기록(progress.js)을 받아 localStorage에 맞춘다 */
-function applyRemoteProgress() {
+/* ---------- GitHub 동기화(폰·PC 공용) ---------- */
+var SYNC_MODE = 'web'; // 웹 빌드
+var SYNC_URL = 'https://kimminhak1.github.io/jeongcheogi-2027/progress.js';
+var SYNC_REPO = 'kimminhak1/jeongcheogi-2027';
+var GH_TOKEN_KEY = 'gh:token';
+var SYNC_META_KEY = 'sync:meta';
+
+function syncNowIso() {
+  try { return new Date().toISOString(); } catch (e) { return '1970-01-01T00:00:00.000Z'; }
+}
+function syncHas(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+function syncSkipKey(k) {
+  return !k || k === 'ask:last' || k === SYNC_META_KEY || k.indexOf('gh:') === 0;
+}
+function syncStampMs(s) {
+  if (!s) return -1;
+  var t = Date.parse(String(s));
+  return isNaN(t) ? -1 : t;
+}
+function sortStrMap(o) {
+  var out = {}, ks = Object.keys(o || {}).sort();
+  for (var i = 0; i < ks.length; i++) out[ks[i]] = String(o[ks[i]]);
+  return out;
+}
+function sameStrMap(a, b) {
+  var ka = Object.keys(a || {}), kb = Object.keys(b || {});
+  if (ka.length !== kb.length) return false;
+  for (var i = 0; i < ka.length; i++) {
+    if (!syncHas(b || {}, ka[i]) || String(a[ka[i]]) !== String(b[ka[i]])) return false;
+  }
+  return true;
+}
+function readSyncMeta() {
+  var m = null;
+  try { m = JSON.parse(LS.getItem(SYNC_META_KEY) || 'null'); } catch (e) { m = null; }
+  if (!m || typeof m !== 'object') m = {};
+  if (!m.stamps || typeof m.stamps !== 'object') m.stamps = {};
+  return m;
+}
+function writeSyncMeta(m) {
+  try { LS.setItem(SYNC_META_KEY, JSON.stringify({ stamps: sortStrMap(m.stamps) })); } catch (e) {}
+}
+function stampSyncKey(key, iso) {
+  if (syncSkipKey(key)) return;
+  var m = readSyncMeta();
+  m.stamps[key] = iso || syncNowIso();
+  writeSyncMeta(m);
+}
+function localSyncValues() {
+  var out = {};
   try {
-    var P = window.REMOTE_PROGRESS;
-    if (!P || !P.values) return;
-    var keys = Object.keys(P.values);
-    for (var i = 0; i < keys.length; i++) {
-      var k = keys[i], v = String(P.values[k]);
-      if (k === 'ask:last') continue;
-      try { if (LS.getItem(k) !== v) LS.setItem(k, v); } catch (e) {}
+    for (var i = 0; i < LS.length; i++) {
+      var k = LS.key(i);
+      if (syncSkipKey(k)) continue;
+      out[k] = String(LS.getItem(k));
     }
-    loadStorage();
   } catch (e) {}
+  return out;
+}
+/* 원격·로컬 기록을 합친다. 키는 합집합, 같은 키의 값이 다르면 stamp가 더 새로운 쪽을 쓴다.
+   stamp가 같거나 둘 다 없으면 값이 큰 쪽으로 정해 어느 쪽에서 합쳐도 결과가 같다. */
+function syncMergeProgress(remote, local) {
+  var rv = (remote && remote.values) || {}, rs = (remote && remote.stamps) || {};
+  var lv = (local && local.values) || {}, ls = (local && local.stamps) || {};
+  var seen = {}, k;
+  for (k in rv) if (syncHas(rv, k) && !syncSkipKey(k)) seen[k] = 1;
+  for (k in lv) if (syncHas(lv, k) && !syncSkipKey(k)) seen[k] = 1;
+  var values = {}, stamps = {}, conflicts = 0, localWins = 0, remoteWins = 0;
+  for (k in seen) {
+    var inR = syncHas(rv, k), inL = syncHas(lv, k);
+    var rval = inR ? String(rv[k]) : '', lval = inL ? String(lv[k]) : '';
+    var rst = inR && rs[k] ? String(rs[k]) : '', lst = inL && ls[k] ? String(ls[k]) : '';
+    if (inR && !inL) {
+      values[k] = rval; if (rst) stamps[k] = rst;
+    } else if (!inR && inL) {
+      values[k] = lval; if (lst) stamps[k] = lst;
+    } else if (rval === lval) {
+      values[k] = rval;
+      var mx = syncStampMs(rst) >= syncStampMs(lst) ? rst : lst;
+      if (mx) stamps[k] = mx;
+    } else {
+      conflicts++;
+      var tmR = syncStampMs(rst), tmL = syncStampMs(lst), useLocal;
+      if (tmR < 0 && tmL < 0) useLocal = lval >= rval;
+      else if (tmR < 0) useLocal = true;
+      else if (tmL < 0) useLocal = false;
+      else useLocal = tmL > tmR ? true : (tmL < tmR ? false : lval >= rval);
+      if (useLocal) {
+        values[k] = lval; localWins++;
+        if (lst) stamps[k] = lst; else if (rst) stamps[k] = rst;
+      } else {
+        values[k] = rval; remoteWins++;
+        if (rst) stamps[k] = rst; else if (lst) stamps[k] = lst;
+      }
+    }
+  }
+  return { values: values, stamps: stamps, conflicts: conflicts, localWins: localWins, remoteWins: remoteWins };
+}
+function syncSaveMerged(m) {
+  var changed = 0, k, vals = (m && m.values) || {};
+  for (k in vals) if (syncHas(vals, k)) {
+    var v = String(vals[k]), cur = null;
+    try { cur = LS.getItem(k); } catch (e) {}
+    if (cur !== v) { try { LS.setItem(k, v); } catch (e2) {} changed++; }
+  }
+  var meta = readSyncMeta();
+  var next = sortStrMap((m && m.stamps) || {});
+  if (!sameStrMap(meta.stamps, next)) { meta.stamps = next; writeSyncMeta(meta); }
+  return changed;
+}
+/* 원격 progress.js(객체)의 기록을 지금 브라우저 기록과 병합해 저장한다 */
+function syncApplyRemote(P) {
+  if (!P || typeof P !== 'object' || !P.values || typeof P.values !== 'object') return { changed: 0, conflicts: 0 };
+  var remote = { values: P.values, stamps: (P.stamps && typeof P.stamps === 'object') ? P.stamps : {} };
+  var local = { values: localSyncValues(), stamps: readSyncMeta().stamps };
+  var m = syncMergeProgress(remote, local);
+  var changed = syncSaveMerged(m);
+  if (changed) {
+    loadStorage();
+    if (S.screen === 'q') { try { applyReveal(false); } catch (e) {} } else { render(); }
+  }
+  return { changed: changed, conflicts: m.conflicts };
+}
+function parseProgressText(txt) {
+  var m = String(txt || '').match(/window\.REMOTE_PROGRESS\s*=\s*(\{[\s\S]*\})\s*;?\s*$/);
+  if (!m) return null;
+  try { return JSON.parse(m[1]); } catch (e) { return null; }
+}
+function formatProgressJs(P) {
+  var body = JSON.stringify({
+    updated: (P && P.updated) || syncNowIso(),
+    values: sortStrMap((P && P.values) || {}),
+    stamps: sortStrMap((P && P.stamps) || {})
+  });
+  return '// 정보처리기사 2027 기출문제 기록 (자동 동기화: 폰 미니앱·PC 웹)\nwindow.REMOTE_PROGRESS = ' + body + ';\n';
+}
+function syncFetchText(url) {
+  if (typeof fetch !== 'function') return Promise.resolve('');
+  try {
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      return r && r.ok ? r.text() : '';
+    }).catch(function () { return ''; });
+  } catch (e) { return Promise.resolve(''); }
+}
+/* 폰 미니앱: 원격 progress.js를 받아 병합한다. 실패(오프라인·차단 등)해도 조용히 로컬로 동작 */
+function syncFetchRemote() {
+  if (SYNC_MODE !== 'phone') return Promise.resolve(false);
+  return syncFetchText(SYNC_URL + '?t=' + Date.now()).then(function (txt) {
+    var P = parseProgressText(txt);
+    if (P) return syncApplyRemote(P);
+    /* 앱이 바깥 주소를 막을 때는 미니앱 백엔드(api/progress)가 대신 받아 온다 */
+    return syncFetchText('api/progress?t=' + Date.now()).then(function (txt2) {
+      var P2 = parseProgressText(txt2);
+      return P2 ? syncApplyRemote(P2) : { changed: 0, conflicts: 0 };
+    });
+  }).catch(function () { return { changed: 0, conflicts: 0 }; });
+}
+function syncInitFromRemote() {
+  if (window.REMOTE_PROGRESS && typeof window.REMOTE_PROGRESS === 'object' && window.REMOTE_PROGRESS.values) {
+    syncApplyRemote(window.REMOTE_PROGRESS);
+    return;
+  }
+  if (SYNC_MODE === 'phone') syncFetchRemote();
 }
 
 /* ---------- search ---------- */
@@ -857,6 +1014,7 @@ function viewHome() {
     '<input type="file" id="importfile" accept=".json,application/json" hidden>' +
     (S.backupMsg ? '<p class="note strong" id="backupmsg" role="status">' + esc(S.backupMsg) + '</p>' : '') +
     '</section>';
+  html += ghSectionHtml();
   html += '<div class="fineprint">' +
     '<p>• 필기: 2023년 1회 ~ 2026년 3회, 12회차 1,125문항 (2026년 3회는 복원된 25문항)</p>' +
     '<p>• 실기: 2023년 1회 ~ 2026년 3회, 12회차 240문항</p>' +
@@ -1268,6 +1426,7 @@ function saveGrade(ref, v) {
   if (v !== 'o' && v !== 'x') return;
   GRADES[ref] = v;
   try { LS.setItem(ref, v); } catch (e) {}
+  stampSyncKey(ref);
 }
 function pickOption(i) {
   var ref = S.list[S.idx];
@@ -1332,7 +1491,7 @@ function importProgress(file) {
       S.backupMsg = '기록 파일을 읽지 못했어요. 이 사이트에서 내보낸 .json 파일을 골라 주세요.';
       render(); return;
     }
-    var ng = 0, nb = 0, k;
+    var ng = 0, nb = 0, k, nowIso = syncNowIso();
     if (data.grades && typeof data.grades === 'object') {
       for (k in data.grades) {
         if (!Object.prototype.hasOwnProperty.call(data.grades, k)) continue;
@@ -1340,16 +1499,17 @@ function importProgress(file) {
         var v = data.grades[k];
         if (v !== 'o' && v !== 'x') continue;
         try { LS.setItem(k, v); } catch (e) {}
+        stampSyncKey(k, nowIso);
         ng++;
       }
     }
     if (Object.prototype.toString.call(data.books) === '[object Array]') {
       for (var i = 0; i < data.books.length; i++) {
         k = data.books[i];
-        if (ITEMS[k]) { try { LS.setItem('b:' + k, '1'); } catch (e2) {} nb++; }
+        if (ITEMS[k]) { try { LS.setItem('b:' + k, '1'); } catch (e2) {} stampSyncKey('b:' + k, nowIso); nb++; }
       }
     }
-    if (data.font === 's' || data.font === 'm' || data.font === 'l') { try { LS.setItem('pref:font', data.font); } catch (e3) {} }
+    if (data.font === 's' || data.font === 'm' || data.font === 'l') { try { LS.setItem('pref:font', data.font); } catch (e3) {} stampSyncKey('pref:font', nowIso); }
     loadStorage();
     S.backupMsg = '기록을 불러왔어요. (' + ng + '문항 채점 · 다시 볼 문제 ' + nb + '개)';
     render();
@@ -1360,16 +1520,175 @@ function importProgress(file) {
   };
   reader.readAsText(file, 'utf-8');
 }
+/* ---------- PC 웹: GitHub 연결·올리기 ---------- */
+var GH_API = 'https://api.github.com/repos/' + SYNC_REPO + '/contents/progress.js';
+function ghHeaders(tk) {
+  return {
+    'Authorization': 'Bearer ' + tk,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+}
+function ghToken() {
+  try { return LS.getItem(GH_TOKEN_KEY) || ''; } catch (e) { return ''; }
+}
+function ghErrText(status) {
+  if (status === 0) return '인터넷에 연결할 수 없어요. 연결을 확인해 주세요.';
+  if (status === 401) return '토큰이 올바르지 않거나 만료됐어요. 연결을 해제하고 새 토큰을 넣어 주세요.';
+  if (status === 403) return '권한이 부족해요. 토큰에 Contents 읽기·쓰기 권한이 있는지 확인해 주세요.';
+  if (status === 404) return '저장소에서 progress.js를 찾지 못했어요.';
+  if (status === 409) return '방금 다른 곳에서 바뀌었어요. 한 번 더 눌러 주세요.';
+  return 'GitHub 오류(' + status + ')가 났어요. 잠시 뒤 다시 해 보세요.';
+}
+function ghSectionHtml() {
+  var tok = !!ghToken();
+  var h = '<section class="setting"><div class="setting-title">GitHub 기록 동기화</div>';
+  h += '<p class="backup-note">GitHub 토큰을 넣어 연결하면, 이 브라우저에 푼 기록과 폰에서 푼 기록을 합쳐 GitHub에 올릴 수 있어요. 토큰은 이 브라우저에만 저장되고 사이트·기록 파일에는 남지 않아요.</p>';
+  if (!tok) {
+    h += '<div class="ghrow">' +
+      '<input id="ghtoken" class="searchinput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="GitHub 토큰 붙여넣기" aria-label="GitHub 토큰">' +
+      '<button type="button" class="btn-key" data-act="ghconnect"' + (S.ghBusy ? ' disabled' : '') + '>연결</button></div>';
+  } else {
+    h += '<p class="note strong" style="margin:0">GitHub에 연결돼 있어요.</p>' +
+      '<div class="gh-actions"><button type="button" class="segbtn" data-act="ghdisconnect"' + (S.ghBusy ? ' disabled' : '') + '>연결 해제</button>' +
+      '<button type="button" class="btn-key" data-act="ghupload"' + (S.ghBusy ? ' disabled' : '') + '>GitHub에 올리기</button></div>';
+  }
+  if (!tok) h += '<div class="gh-actions"><button type="button" class="btn-key wide" data-act="ghupload"' + (S.ghBusy ? ' disabled' : '') + '>GitHub에 올리기</button></div>';
+  if (S.ghMsg) h += '<p class="ghmsg' + (S.ghErr ? ' err' : '') + '" role="status">' + esc(S.ghMsg) + '</p>';
+  h += '</section>';
+  return h;
+}
+function ghConnect() {
+  var inp = document.getElementById('ghtoken');
+  var tk = inp ? String(inp.value || '').trim() : '';
+  if (inp) inp.value = '';
+  if (!tk) { S.ghMsg = '토큰을 붙여넣어 주세요.'; S.ghErr = true; render(); return; }
+  try { LS.setItem(GH_TOKEN_KEY, tk); } catch (e) {}
+  S.ghBusy = true; S.ghMsg = '토큰을 확인하고 있어요…'; S.ghErr = false; render();
+  var opt = { method: 'GET', cache: 'no-store', headers: ghHeaders(tk) };
+  fetch('https://api.github.com/repos/' + SYNC_REPO, opt).then(function (r) {
+    S.ghBusy = false;
+    if (r.ok) {
+      S.ghMsg = 'GitHub에 연결됐어요. 이제 ‘GitHub에 올리기’를 누를 수 있어요.';
+      S.ghErr = false;
+    } else {
+      try { LS.removeItem(GH_TOKEN_KEY); } catch (e2) {}
+      if (r.status === 401) S.ghMsg = '토큰이 올바르지 않아요. 입력한 값을 다시 확인해 주세요.';
+      else if (r.status === 403 || r.status === 404) S.ghMsg = '저장소에 접근할 수 없어요. 토큰에 jeongcheogi-2027 저장소와 Contents 읽기·쓰기 권한을 줬는지 확인해 주세요.';
+      else S.ghMsg = ghErrText(r.status);
+      S.ghErr = true;
+    }
+    render();
+  }).catch(function () {
+    S.ghBusy = false;
+    try { LS.removeItem(GH_TOKEN_KEY); } catch (e3) {}
+    S.ghMsg = ghErrText(0); S.ghErr = true; render();
+  });
+}
+function ghDisconnect() {
+  try { LS.removeItem(GH_TOKEN_KEY); } catch (e) {}
+  S.ghMsg = '연결을 해제했어요. 토큰을 이 브라우저에서 지웠어요.';
+  S.ghErr = false; S.ghBusy = false;
+  render();
+}
+function ghUpload() {
+  var tk = ghToken();
+  if (!tk) {
+    S.ghMsg = '먼저 GitHub 토큰을 넣고 ‘연결’을 눌러 주세요.';
+    S.ghErr = true; render();
+    var focused = document.getElementById('ghtoken');
+    if (focused && focused.focus) { try { focused.focus(); } catch (e) {} }
+    return;
+  }
+  S.ghBusy = true; S.ghMsg = 'GitHub에 올리는 중이에요…'; S.ghErr = false; render();
+  var local = { values: localSyncValues(), stamps: readSyncMeta().stamps };
+  var done = [], fails = [], total = 0;
+  ghPushBranch(tk, 'gh-pages', local).then(function (r1) {
+    if (r1.ok) { done.push('gh-pages'); syncSaveMerged(r1.merged); total = Object.keys(r1.merged.values).length; }
+    else fails.push(r1.status);
+    return ghPushBranch(tk, 'main', local);
+  }).then(function (r2) {
+    if (r2.ok) { done.push('main'); syncSaveMerged(r2.merged); total = Math.max(total, Object.keys(r2.merged.values).length); }
+    else fails.push(r2.status);
+    S.ghBusy = false;
+    if (!fails.length) {
+      loadStorage();
+      S.ghMsg = 'GitHub에 올렸어요. (' + done.join('·') + ', 기록 ' + total + '개)';
+      S.ghErr = false;
+    } else if (done.length) {
+      S.ghMsg = done.join('·') + '에는 올라갔어요. 나머지 한 곳에는 못 올렸어요 — ' + ghErrText(fails[0]);
+      S.ghErr = true;
+    } else {
+      S.ghMsg = '올리지 못했어요 — ' + ghErrText(fails[0]);
+      S.ghErr = true;
+    }
+    render();
+  }).catch(function () {
+    S.ghBusy = false; S.ghMsg = ghErrText(0); S.ghErr = true; render();
+  });
+}
+function ghPushBranch(tk, branch, local) {
+  var tries = 0;
+  function attempt() {
+    var getUrl = GH_API + '?ref=' + encodeURIComponent(branch) + '&t=' + Date.now();
+    return fetch(getUrl, { method: 'GET', cache: 'no-store', headers: ghHeaders(tk) }).then(function (r) {
+      if (r.status === 401 || r.status === 403) return { ok: false, status: r.status };
+      if (r.status === 404) return { ok: true, sha: null, p: null };
+      if (!r.ok) return { ok: false, status: r.status };
+      return r.json().then(function (j) {
+        var txt = '';
+        try { txt = ghB64Decode(j && j.content ? j.content : ''); } catch (e) { txt = ''; }
+        return { ok: true, sha: (j && j.sha) || null, p: parseProgressText(txt) };
+      });
+    }).then(function (res) {
+      if (!res.ok) return res;
+      var remote = (res.p && res.p.values) ? { values: res.p.values, stamps: res.p.stamps || {} } : { values: {}, stamps: {} };
+      var merged = syncMergeProgress(remote, local);
+      var body = formatProgressJs({ updated: syncNowIso(), values: merged.values, stamps: merged.stamps });
+      var payload = {
+        message: 'PC 기록 동기화 ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+        content: ghB64Encode(body),
+        branch: branch
+      };
+      if (res.sha) payload.sha = res.sha;
+      var h = ghHeaders(tk);
+      h['Content-Type'] = 'application/json';
+      return fetch(GH_API, { method: 'PUT', cache: 'no-store', headers: h, body: JSON.stringify(payload) }).then(function (r2) {
+        if (r2.status === 409 && tries < 2) { tries++; return attempt(); }
+        if (!r2.ok) return { ok: false, status: r2.status };
+        return { ok: true, sha: res.sha, merged: merged };
+      });
+    }).catch(function () { return { ok: false, status: 0 }; });
+  }
+  return attempt();
+}
+function ghB64Encode(text) {
+  var bytes = new TextEncoder().encode(String(text));
+  var bin = '', chunk = 0x8000;
+  for (var i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+function ghB64Decode(b64) {
+  var bin = atob(String(b64 || '').replace(/\s+/g, ''));
+  var bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(bytes);
+}
 function toggleBook() {
   var ref = S.list[S.idx];
   if (!ref) return;
   var k = 'b:' + ref;
   if (BOOKS[ref]) {
     delete BOOKS[ref];
-    try { LS.removeItem(k); } catch (e) {}
+    /* 지운 사실도 최신 기록으로 남긴다(다른 기기에서 되살아나지 않게) */
+    try { LS.setItem(k, '0'); } catch (e) {}
+    stampSyncKey(k);
   } else {
     BOOKS[ref] = 1;
     try { LS.setItem(k, '1'); } catch (e2) {}
+    stampSyncKey(k);
   }
   applyGrades();
 }
@@ -1616,6 +1935,7 @@ function setFont(v) {
   S.font = v;
   document.documentElement.setAttribute('data-font', v);
   try { LS.setItem('pref:font', v); } catch (e) {}
+  stampSyncKey('pref:font');
   var btns = document.querySelectorAll('[data-act="font"]');
   for (var i = 0; i < btns.length; i++) {
     var on = btns[i].getAttribute('data-v') === v;
@@ -1700,6 +2020,12 @@ function onClick(e) {
     toggleBook();
   } else if (act === 'ask') {
     saveAsk();
+  } else if (act === 'ghconnect') {
+    ghConnect();
+  } else if (act === 'ghdisconnect') {
+    ghDisconnect();
+  } else if (act === 'ghupload') {
+    ghUpload();
   } else if (act === 'export') {
     exportProgress();
   } else if (act === 'import') {
@@ -1745,10 +2071,10 @@ function init() {
   }
   buildIndices();
   loadStorage();
-  applyRemoteProgress();
   document.documentElement.setAttribute('data-font', S.font);
   bindEvents();
   render();
+  syncInitFromRemote();
 }
 if (document.getElementById('app')) init();
 else document.addEventListener('DOMContentLoaded', init);
