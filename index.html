@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261222T072544";
+window.BUILD_ID = "20261222T081427";
 (function () {
   /* PC 빌드 전용: version.json을 캐시 없이 받아 원격 build가 다르면 ?v=<원격 build>로 한 번만 새로 연다.
      (build_pages.py가 심음. 폰 미니앱 원본에는 없음) */
@@ -206,9 +206,22 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 
 /* ---------- list ---------- */
 .listhead { margin: 8px 2px 14px; }
+.list-top { display: flex; align-items: flex-start; gap: 10px; }
+.list-top .list-title { flex: 1; min-width: 0; }
 .list-title { font-size: 1.3rem; font-weight: 800; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; }
 .list-sub { margin-top: 4px; font-size: .88rem; color: var(--quiet); }
 .list-prog { margin-top: 6px; font-size: .9rem; font-weight: 700; }
+/* ---------- 문제 순서 Random 섞기 ---------- */
+.mixbtn { flex: none; min-height: 44px; padding: 0 15px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font-size: .82rem; font-weight: 800; letter-spacing: .01em; white-space: nowrap; cursor: pointer; transition: transform .12s ease-out; }
+.mixbtn:active { transform: scale(.96); }
+.mixbtn.on { border-color: var(--green-solid); background: var(--green-bg); color: var(--green); }
+.mixbtn:disabled { opacity: .4; cursor: default; }
+.mixbtn:disabled:active { transform: none; }
+.mixbar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 12px 10px 14px; border-radius: 12px; background: var(--green-bg); color: var(--green); }
+.mixnote { flex: 1; min-width: 0; font-size: .86rem; font-weight: 800; line-height: 1.4; }
+.mixres { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--card); color: var(--text); font-size: .84rem; font-weight: 800; white-space: nowrap; cursor: pointer; transition: transform .12s ease-out; }
+.mixres:active { transform: scale(.96); }
+/* ---------- 문제 순서 Random 섞기 끝 ---------- */
 .qrow { align-items: flex-start; }
 .qrow .qnum { flex: none; min-width: 2.2em; padding-top: 2px; font-size: 1.05rem; font-weight: 800; color: var(--quiet); text-align: right; }
 .qprev { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .98rem; font-weight: 600; line-height: 1.45; }
@@ -365,14 +378,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261222T072544"></script>
-<script src="data-silgi.js?v=20261222T072544"></script>
-<script src="data-yegam.js?v=20261222T072544"></script>
-<script src="figs-1.js?v=20261222T072544"></script>
-<script src="figs-2.js?v=20261222T072544"></script>
-<script src="figs-3.js?v=20261222T072544"></script>
-<script src="figs-4.js?v=20261222T072544"></script>
-<script src="progress.js?v=20261222T072544"></script>
+<script src="data-filgi.js?v=20261222T081427"></script>
+<script src="data-silgi.js?v=20261222T081427"></script>
+<script src="data-yegam.js?v=20261222T081427"></script>
+<script src="figs-1.js?v=20261222T081427"></script>
+<script src="figs-2.js?v=20261222T081427"></script>
+<script src="figs-3.js?v=20261222T081427"></script>
+<script src="figs-4.js?v=20261222T081427"></script>
+<script src="progress.js?v=20261222T081427"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -428,6 +441,7 @@ var BUILTIN_EXPLAINS = {
   'f:2025-2:6': 'explain/f_2025_2_6.png',
   's:2026-3:11': 'explain/s_2026_3_11.png'
 };
+var MIXES = {};
 var SEARCH_CACHE = {};
 var SEARCH_LIMIT = 300;
 var S = {
@@ -565,7 +579,7 @@ function buildYegam() {
 }
 
 function loadStorage() {
-  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; S.font = 'm';
+  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; MIXES = {}; S.font = 'm';
   try {
     var n = LS.length;
     for (var i = 0; i < n; i++) {
@@ -583,6 +597,9 @@ function loadStorage() {
       } else if (k.indexOf('p:') === 0) {
         var pr = k.slice(2);
         if (ITEMS[pr] && /^[0-4]$/.test(String(v))) PICKS[pr] = parseInt(v, 10);
+      } else if (k.indexOf('mix:') === 0) {
+        var mck = k.slice(4);
+        if (v && /^\d+$/.test(String(v))) MIXES[mck] = String(v);
       } else if (ITEMS[k] && (v === 'o' || v === 'x')) {
         GRADES[k] = v;
       }
@@ -719,6 +736,7 @@ function syncApplyRemote(P) {
     var curRef0 = (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
     var prevExp = curRef0 ? (EXPLAINS[curRef0] || '') : '';
     loadStorage();
+    try { syncRefreshListMix(); } catch (e5) {}
     if (S.screen === 'q') {
       S.picked = pickOf(curRef0);
       if (curRef0 && (EXPLAINS[curRef0] || '') !== prevExp) {
@@ -931,6 +949,120 @@ function listInfo(ctx) {
   if (ctx.mode === 'book') return { title: '다시 볼 문제', sub: et, backMode: 'topic' };
   if (ctx.mode === 'search') return { title: '찾은 문제', sub: '‘' + (ctx.q || '') + '’ · ' + et, backMode: 'search' };
   return { title: '', sub: '', backMode: 'topic' };
+}
+
+/* ---------- 문제 순서 Random 섞기 ----------
+   섞인 순서는 배열로 저장하지 않고 'mix:<ctx키>'에 숫자 시드만 저장한다(예: mix:f:topic:SD.1 = "1734...").
+   같은 시드 + 같은 원래 목록이면 폰·PC·다시 열기 모두 글자 그대로 같은 순서가 나온다(결정적 PRNG).
+   해제는 빈 값 '' + 새 stamp로 저장해 다른 기기에도 해제가 전달된다. */
+function mixCtxKey(ctx) {
+  if (!ctx) return '';
+  if (ctx.mode === 'topic') return ctx.exam + ':topic:' + ctx.code;
+  if (ctx.mode === 'round') return ctx.exam + ':round:' + ctx.round;
+  if (ctx.mode === 'yg') return ctx.exam + ':yg:' + ctx.set;
+  if (ctx.mode === 'book') return ctx.exam + ':book';
+  if (ctx.mode === 'search') return ctx.exam + ':search:' + (ctx.q || '');
+  return ctx.exam + ':' + (ctx.mode || '');
+}
+function mixKeyFor(ctx) { return 'mix:' + mixCtxKey(ctx); }
+function mixSeedOf(ctx) { return MIXES[mixCtxKey(ctx)] || ''; }
+function mixHash(s) {
+  var str = String(s || ''), h = 2166136261 >>> 0;
+  for (var i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+function mixRand(seed) {
+  var a = mixHash(seed);
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function mixShuffle(refs, seed) {
+  var n = refs.length, idx = [], out = [];
+  for (var i = 0; i < n; i++) idx[i] = i;
+  var rnd = mixRand(seed);
+  for (var j = n - 1; j > 0; j--) {
+    var k = Math.floor(rnd() * (j + 1));
+    var t = idx[j]; idx[j] = idx[k]; idx[k] = t;
+  }
+  for (var m = 0; m < n; m++) out[m] = refs[idx[m]];
+  return out;
+}
+function mixApply(ctx, refs) {
+  var seed = mixSeedOf(ctx);
+  return seed ? mixShuffle(refs, seed) : refs;
+}
+/* 목록 문맥의 문제 배열을 만든다(섞인 시드가 있으면 그 순서) */
+function listForCtx(ctx) { return mixApply(ctx, buildList(ctx)); }
+function sameOrder(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+function newMixSeed(prev) {
+  var p = String(prev || ''), s = '';
+  for (var i = 0; i < 8; i++) {
+    var r = Math.floor(Math.random() * 0x100000000) >>> 0;
+    var d = (Date.now() >>> 0);
+    s = String(((r ^ d) >>> 0) || 1);
+    if (s !== p) return s;
+  }
+  return String(((parseInt(p, 10) || 0) + 1) >>> 0);
+}
+function setMixSeed(ctx, seed) {
+  var key = mixKeyFor(ctx), ck = mixCtxKey(ctx);
+  if (seed) {
+    MIXES[ck] = String(seed);
+    try { LS.setItem(key, String(seed)); } catch (e) {}
+  } else {
+    delete MIXES[ck];
+    try { LS.setItem(key, ''); } catch (e2) {}
+  }
+  stampSyncKey(key);
+}
+/* Random 버튼: 누를 때마다 새 시드로 그 목록을 다시 섞는다 */
+function randomList() {
+  if (!S.ctx || !S.list || S.list.length < 2) return;
+  var ck = mixCtxKey(S.ctx);
+  var prev = MIXES[ck] || '';
+  var base = buildList(S.ctx);
+  var seed = newMixSeed(prev);
+  var shuffled = mixShuffle(base, seed);
+  var tries = 0;
+  while (prev && sameOrder(shuffled, S.list) && tries < 16) {
+    seed = newMixSeed(seed);
+    shuffled = mixShuffle(base, seed);
+    tries++;
+  }
+  setMixSeed(S.ctx, seed);
+  S.list = shuffled;
+  if (S.screen === 'list') { render(); window.scrollTo(0, 0); }
+}
+/* '처음 순서로': 섞인 시드 해제(빈 값 + 새 stamp) → 원래 목록·묶음 표시로 복귀 */
+function randomReset() {
+  if (!S.ctx) return;
+  setMixSeed(S.ctx, '');
+  S.list = listForCtx(S.ctx);
+  if (S.screen === 'list') { render(); window.scrollTo(0, 0); }
+}
+/* 원격 동기화로 mix: 값이 바뀌었을 때 보고 있는 목록·문제 순서를 다시 맞춘다 */
+function syncRefreshListMix() {
+  if (!S.ctx || S.ctx.mode === 'search') return;
+  if (S.screen === 'list') {
+    S.list = listForCtx(S.ctx);
+  } else if (S.screen === 'q' && S.list && S.list.length) {
+    var cur = S.list[S.idx];
+    var nl = listForCtx(S.ctx);
+    var ni = nl.indexOf(cur);
+    if (ni >= 0) { S.list = nl; S.idx = ni; }
+  }
 }
 
 /* ---------- previews ---------- */
@@ -1314,15 +1446,26 @@ function viewSearch() {
 function viewList() {
   var ctx = S.ctx, info = listInfo(ctx), refs = S.list;
   var st = statsRefs(refs);
+  var mixSeed = mixSeedOf(ctx);
   var html = topbar('뒤로', ctx.mode === 'yg' ? '2027 예상문제' : (examName(ctx.exam) + ' 기출문제'), '');
   html += '<div class="listhead">';
-  html += '<h1 class="list-title">' + esc(info.title) + '</h1>';
+  html += '<div class="list-top"><h1 class="list-title">' + esc(info.title) + '</h1>' +
+    '<button type="button" class="mixbtn' + (mixSeed ? ' on' : '') + '" data-act="random" aria-pressed="' + (mixSeed ? 'true' : 'false') + '"' + (refs.length < 2 ? ' disabled' : '') + '>Random</button></div>';
   html += '<p class="list-sub">' + esc(info.sub) + ' · ' + refs.length + '문항</p>';
   html += '<p class="list-prog">' + (st.solved ? ('푼 문제 ' + st.solved + ' · 맞힌 문제 ' + st.correct) : '아직 푼 문제가 없어요') + '</p>';
   if (info.oos) html += oosBoxHtml(info.oos);
   html += '</div>';
   if (!refs.length) {
     html += '<p class="empty">보여 줄 문제가 없어요.</p>';
+  } else if (mixSeed) {
+    /* Random 모드: 섞인 순서 그대로 한 덩어리로 보여 준다(묶음 헤더 없음) */
+    var morder = orderBySolved(refs);
+    html += '<div class="mixbar" role="status">' +
+      '<span class="mixnote">무작위 순서' + (morder.todo > 0 ? ' · 안 푼 문제 ' + morder.todo : '') + '</span>' +
+      '<button type="button" class="mixres" data-act="randomreset">처음 순서로</button></div>';
+    html += '<div class="rows">';
+    for (var mr = 0; mr < refs.length; mr++) html += qRow(refs[mr], mr);
+    html += '</div>';
   } else {
     var order = orderBySolved(refs);
     var done = order.wrong + order.ok;
@@ -1519,7 +1662,7 @@ function getLast() {
 }
 function openList(ctx) {
   S.ctx = ctx;
-  S.list = buildList(ctx);
+  S.list = listForCtx(ctx);
   S.screen = 'list';
   render();
   window.scrollTo(0, 0);
@@ -1538,13 +1681,13 @@ function openQuestion(idx) {
 function resumeLast() {
   var last = getLast();
   if (!last) { render(); return; }
-  var refs = buildList(last.ctx);
+  var refs = listForCtx(last.ctx);
   var idx = refs.indexOf(last.ref);
   if (idx < 0) {
     var it = ITEMS[last.ref];
     S.exam = it.exam;
     S.ctx = { exam: it.exam, mode: 'topic', code: it.topic };
-    S.list = buildList(S.ctx);
+    S.list = listForCtx(S.ctx);
     idx = S.list.indexOf(last.ref);
   } else {
     S.exam = last.ctx.exam; S.ctx = last.ctx; S.list = refs;
@@ -2491,6 +2634,10 @@ function onClick(e) {
   } else if (act === 'openq') {
     S.listScroll = window.scrollY || 0;
     openQuestion(parseInt(el.getAttribute('data-idx'), 10));
+  } else if (act === 'random') {
+    randomList();
+  } else if (act === 'randomreset') {
+    randomReset();
   } else if (act === 'openres') {
     openFromSearch(parseInt(el.getAttribute('data-idx'), 10));
   } else if (act === 'back') {
