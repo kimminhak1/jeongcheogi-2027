@@ -1459,6 +1459,8 @@ function saveAsk() {
 }
 /* ---------- PC 웹: GitHub 연결·올리기 ---------- */
 var GH_API = 'https://api.github.com/repos/' + SYNC_REPO + '/contents/progress.js';
+var GH_BRANCHES = ['main', 'gh-pages'];
+var GH_MAX_TRIES = 3;
 function ghHeaders(tk) {
   return {
     'Authorization': 'Bearer ' + tk,
@@ -1528,6 +1530,41 @@ function ghDisconnect() {
   S.ghErr = false; S.ghBusy = false;
   render();
 }
+function ghFetchBranch(tk, branch) {
+  /* 누른 순간의 최신 progress.js를 캐시 없이(?t=, no-store) 그 브랜치에서 새로 받는다 */
+  var getUrl = GH_API + '?ref=' + encodeURIComponent(branch) + '&t=' + Date.now();
+  return fetch(getUrl, { method: 'GET', cache: 'no-store', headers: ghHeaders(tk) }).then(function (r) {
+    if (r.status === 404) return { ok: true, sha: null, values: {}, stamps: {} };
+    if (!r.ok) return { ok: false, status: r.status };
+    return r.json().then(function (j) {
+      var txt = '';
+      try { txt = ghB64Decode(j && j.content ? j.content : ''); } catch (e) { txt = ''; }
+      var P = parseProgressText(txt);
+      return { ok: true, sha: (j && j.sha) || null,
+               values: (P && P.values && typeof P.values === 'object') ? P.values : {},
+               stamps: (P && P.stamps && typeof P.stamps === 'object') ? P.stamps : {} };
+    });
+  }, function () { return { ok: false, status: 0 }; });
+}
+function ghPutBranch(tk, branch, sha, body, message) {
+  var payload = { message: message, content: ghB64Encode(body), branch: branch };
+  if (sha) payload.sha = sha;
+  var h = ghHeaders(tk);
+  h['Content-Type'] = 'application/json';
+  return fetch(GH_API, { method: 'PUT', cache: 'no-store', headers: h, body: JSON.stringify(payload) }).then(function (r) {
+    if (r.status === 409 || r.status === 422) return { ok: false, conflict: true, status: r.status };
+    if (!r.ok) return { ok: false, conflict: false, status: r.status };
+    return r.json().then(function (j) {
+      return { ok: true, sha: (j && j.content && j.content.sha) || '' };
+    }, function () { return { ok: true, sha: '' }; });
+  }, function () { return { ok: false, conflict: false, status: 0 }; });
+}
+function ghMergeAll(remotes, local) {
+  /* main·gh-pages·로컬을 stamp 최신 우선으로 합친다(규칙은 syncMergeProgress 그대로) */
+  var acc = { values: {}, stamps: {} };
+  for (var i = 0; i < remotes.length; i++) acc = syncMergeProgress(remotes[i], acc);
+  return syncMergeProgress(acc, local);
+}
 function ghUpload() {
   var tk = ghToken();
   if (!tk) {
@@ -1537,68 +1574,82 @@ function ghUpload() {
     if (focused && focused.focus) { try { focused.focus(); } catch (e) {} }
     return;
   }
-  S.ghBusy = true; S.ghMsg = 'GitHub에 올리는 중이에요…'; S.ghErr = false; render();
-  var local = { values: localSyncValues(), stamps: readSyncMeta().stamps };
-  var done = [], fails = [], total = 0;
-  ghPushBranch(tk, 'gh-pages', local).then(function (r1) {
-    if (r1.ok) { done.push('gh-pages'); syncSaveMerged(r1.merged); total = Object.keys(r1.merged.values).length; }
-    else fails.push(r1.status);
-    return ghPushBranch(tk, 'main', local);
-  }).then(function (r2) {
-    if (r2.ok) { done.push('main'); syncSaveMerged(r2.merged); total = Math.max(total, Object.keys(r2.merged.values).length); }
-    else fails.push(r2.status);
-    S.ghBusy = false;
-    if (!fails.length) {
-      loadStorage();
-      S.ghMsg = 'GitHub에 올렸어요. (' + done.join('·') + ', 기록 ' + total + '개)';
-      S.ghErr = false;
-    } else if (done.length) {
-      S.ghMsg = done.join('·') + '에는 올라갔어요. 나머지 한 곳에는 못 올렸어요 — ' + ghErrText(fails[0]);
-      S.ghErr = true;
-    } else {
-      S.ghMsg = '올리지 못했어요 — ' + ghErrText(fails[0]);
-      S.ghErr = true;
-    }
-    render();
-  }).catch(function () {
-    S.ghBusy = false; S.ghMsg = ghErrText(0); S.ghErr = true; render();
-  });
-}
-function ghPushBranch(tk, branch, local) {
-  var tries = 0;
+  if (S.ghBusy) return;
+  S.ghBusy = true; S.ghErr = false;
+  S.ghMsg = 'GitHub에서 최신 기록을 불러와 합치는 중이에요…';
+  render();
+  var localCount = Object.keys(localSyncValues()).length;
+  var tries = 0, lastFail = null, saved = {};
   function attempt() {
-    var getUrl = GH_API + '?ref=' + encodeURIComponent(branch) + '&t=' + Date.now();
-    return fetch(getUrl, { method: 'GET', cache: 'no-store', headers: ghHeaders(tk) }).then(function (r) {
-      if (r.status === 401 || r.status === 403) return { ok: false, status: r.status };
-      if (r.status === 404) return { ok: true, sha: null, p: null };
-      if (!r.ok) return { ok: false, status: r.status };
-      return r.json().then(function (j) {
-        var txt = '';
-        try { txt = ghB64Decode(j && j.content ? j.content : ''); } catch (e) { txt = ''; }
-        return { ok: true, sha: (j && j.sha) || null, p: parseProgressText(txt) };
-      });
-    }).then(function (res) {
-      if (!res.ok) return res;
-      var remote = (res.p && res.p.values) ? { values: res.p.values, stamps: res.p.stamps || {} } : { values: {}, stamps: {} };
-      askWebPreMerge(remote, local);
-      var merged = syncMergeProgress(remote, local);
+    return Promise.all([ghFetchBranch(tk, 'main'), ghFetchBranch(tk, 'gh-pages')]).then(function (got) {
+      var fetched = { 'main': got[0], 'gh-pages': got[1] };
+      for (var i = 0; i < GH_BRANCHES.length; i++) {
+        var f = fetched[GH_BRANCHES[i]];
+        if (!f.ok) {
+          lastFail = { branches: GH_BRANCHES.slice(), status: f.status };
+          return { ok: false };
+        }
+      }
+      /* 두 브랜치 + 로컬을 한 번에 합쳐 양쪽에 같은 내용을 올린다 */
+      var remotes = [
+        { values: fetched['main'].values, stamps: fetched['main'].stamps },
+        { values: fetched['gh-pages'].values, stamps: fetched['gh-pages'].stamps }
+      ];
+      var localNow = { values: localSyncValues(), stamps: readSyncMeta().stamps };
+      askWebPreMergeAll(remotes, localNow);
+      var merged = ghMergeAll(remotes, localNow);
       var body = formatProgressJs({ updated: syncNowIso(), values: merged.values, stamps: merged.stamps });
-      var payload = {
-        message: 'PC 기록 동기화 ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
-        content: ghB64Encode(body),
-        branch: branch
-      };
-      if (res.sha) payload.sha = res.sha;
-      var h = ghHeaders(tk);
-      h['Content-Type'] = 'application/json';
-      return fetch(GH_API, { method: 'PUT', cache: 'no-store', headers: h, body: JSON.stringify(payload) }).then(function (r2) {
-        if (r2.status === 409 && tries < 2) { tries++; return attempt(); }
-        if (!r2.ok) return { ok: false, status: r2.status };
-        return { ok: true, sha: res.sha, merged: merged };
+      var message = 'PC 기록 동기화 ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+      return Promise.all([
+        ghPutBranch(tk, 'main', fetched['main'].sha, body, message),
+        ghPutBranch(tk, 'gh-pages', fetched['gh-pages'].sha, body, message)
+      ]).then(function (puts) {
+        var oks = [], fails = [], conflict = false;
+        for (var j = 0; j < GH_BRANCHES.length; j++) {
+          var p = puts[j], br = GH_BRANCHES[j];
+          if (p.ok) { oks.push(br); saved[br] = true; }
+          else { fails.push({ branch: br, status: p.status }); if (p.conflict) conflict = true; }
+        }
+        if (conflict && tries < GH_MAX_TRIES - 1) {
+          /* sha가 바뀌었으면(409·422) 최신을 다시 받아 재병합 후 재시도 */
+          tries++;
+          return new Promise(function (resolve) { setTimeout(resolve, 120 * tries); }).then(attempt);
+        }
+        if (!fails.length) return { ok: true, merged: merged };
+        var okSaved = [];
+        for (var s = 0; s < GH_BRANCHES.length; s++) if (saved[GH_BRANCHES[s]]) okSaved.push(GH_BRANCHES[s]);
+        lastFail = { branches: fails.map(function (x) { return x.branch; }),
+                     status: fails[0].status, oks: okSaved, merged: merged };
+        return { ok: false };
       });
-    }).catch(function () { return { ok: false, status: 0 }; });
+    }).catch(function () {
+      lastFail = { branches: GH_BRANCHES.slice(), status: 0 };
+      return { ok: false };
+    });
   }
-  return attempt();
+  attempt().then(function (res) {
+    S.ghBusy = false;
+    if (res.ok) {
+      try { syncSaveMerged(res.merged); } catch (e) {}
+      try { loadStorage(); } catch (e2) {}
+      var total = Object.keys(res.merged.values || {}).length;
+      S.ghMsg = '최신 기록에 합쳐 올렸어요 · 기록 ' + total + '개 · main·gh-pages';
+      S.ghErr = false;
+      render();
+      return;
+    }
+    var lf = lastFail || { branches: GH_BRANCHES.slice(), status: 0 };
+    var totalFail = (lf.merged && lf.merged.values) ? Object.keys(lf.merged.values).length : localCount;
+    var reason = ghErrText(lf.status);
+    if (lf.oks && lf.oks.length) {
+      S.ghMsg = lf.oks.join('·') + '에는 올라갔어요. ' + lf.branches.join('·') + '에는 못 올렸어요 — ' + reason +
+        ' · 기록 ' + totalFail + '개가 ' + lf.branches.join('·') + '에 아직 안 올라갔어요';
+    } else {
+      S.ghMsg = '올리지 못했어요 — ' + reason + ' · main·gh-pages 둘 다 안 올라갔어요 · 기록 ' + localCount + '개가 아직 안 올라갔어요';
+    }
+    S.ghErr = true;
+    render();
+  });
 }
 function ghB64Encode(text) {
   var bytes = new TextEncoder().encode(String(text));
@@ -1729,6 +1780,31 @@ function askWebPreMerge(remote, local) {
     : (syncStampMs(rs[ASK_WEB_KEY]) >= syncStampMs(ls[ASK_WEB_KEY])
        ? (rs[ASK_WEB_KEY] || ls[ASK_WEB_KEY] || '') : (ls[ASK_WEB_KEY] || rs[ASK_WEB_KEY] || ''));
   if (st) { rs[ASK_WEB_KEY] = st; ls[ASK_WEB_KEY] = st; }
+}
+/* 여러 원격(main·gh-pages)과 로컬의 ask:web을 모두 합집합 문자열 하나로 맞춘다(덮어쓰기 충돌 방지). */
+function askWebPreMergeAll(remotes, local) {
+  var objs = [local].concat(remotes), i, any = false, raws = [], v;
+  for (i = 0; i < objs.length; i++) {
+    v = (objs[i] && objs[i].values) ? objs[i].values[ASK_WEB_KEY] : null;
+    if (v != null) any = true;
+    raws.push(v == null ? '' : String(v));
+  }
+  if (!any) return;
+  var u = raws[0];
+  for (i = 1; i < raws.length; i++) u = askWebFormat(askWebUnion(u, raws[i]));
+  var changed = false, st = '';
+  for (i = 0; i < raws.length; i++) {
+    if (raws[i] !== u) changed = true;
+    var s = (objs[i].stamps || {})[ASK_WEB_KEY] || '';
+    if (syncStampMs(s) > syncStampMs(st)) st = s;
+  }
+  if (changed || syncStampMs(st) < 0) st = syncNowIso();
+  for (i = 0; i < objs.length; i++) {
+    if (!objs[i].values) objs[i].values = {};
+    if (!objs[i].stamps) objs[i].stamps = {};
+    objs[i].values[ASK_WEB_KEY] = u;
+    objs[i].stamps[ASK_WEB_KEY] = st;
+  }
 }
 function webAskSave() {
   var ref = (S.list && S.list[S.idx]) ? S.list[S.idx] : '';
