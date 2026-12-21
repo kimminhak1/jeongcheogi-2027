@@ -100,8 +100,11 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .ec-prog { display: block; margin-top: 8px; font-size: .85rem; color: var(--quiet); }
 .setting { margin-top: 24px; padding: 18px 20px; background: var(--card); border-radius: var(--radius); }
 .setting-title { font-size: .95rem; font-weight: 700; margin-bottom: 10px; }
-.setting .backup-note { margin: 0 0 10px; font-size: .82rem; color: var(--quiet); line-height: 1.5; }
-#backupmsg { margin: 12px 0 0; }
+.seg { display: flex; gap: 8px; }
+.segbtn { flex: 1; min-height: 48px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--fill); font-size: .9rem; font-weight: 700; white-space: nowrap; cursor: pointer; transition: transform .12s ease-out; }
+.segbtn.on { background: var(--key); color: var(--on-key); }
+.segbtn:active { transform: scale(.96); }
+.setting .setting-note { margin: 0 0 10px; font-size: .82rem; color: var(--quiet); line-height: 1.5; }
 .ghrow { display: flex; gap: 8px; margin-top: 10px; }
 .ghrow .searchinput { flex: 1; min-width: 0; }
 .ghrow .btn-key { flex: none; padding: 0 18px; }
@@ -109,10 +112,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .gh-actions .segbtn, .gh-actions .btn-key { flex: 1; }
 .ghmsg { margin: 10px 0 0; font-size: .84rem; line-height: 1.5; color: var(--quiet); }
 .ghmsg.err { color: var(--red); font-weight: 700; }
-.seg { display: flex; gap: 8px; }
-.segbtn { flex: 1; min-height: 48px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--fill); font-size: .9rem; font-weight: 700; white-space: nowrap; cursor: pointer; transition: transform .12s ease-out; }
-.segbtn.on { background: var(--key); color: var(--on-key); }
-.segbtn:active { transform: scale(.96); }
+.btn-key:disabled, .segbtn:disabled { opacity: .45; cursor: default; }
 .fineprint { margin-top: 22px; font-size: .8rem; color: var(--quiet); line-height: 1.6; }
 .fineprint p + p { margin-top: 4px; }
 @media (min-width: 700px) {
@@ -358,7 +358,7 @@ var S = {
   screen: 'home', exam: null, mode: 'topic', ctx: null, list: [], idx: 0,
   revealed: false, picked: null, font: 'm', query: '', searchMsg: '',
   searchResults: null, searchTruncated: false, menuScroll: 0, listScroll: 0,
-  drafts: {}, backupMsg: '', ghMsg: '', ghErr: false, ghBusy: false
+  drafts: {}, ghMsg: '', ghErr: false, ghBusy: false
 };
 
 /* ---------- helpers ---------- */
@@ -1005,15 +1005,6 @@ function viewHome() {
   }
   html += '<section class="setting"><div class="setting-title">글씨 크기</div><div class="seg" role="group" aria-label="글씨 크기">' +
     fontBtn('s', '보통') + fontBtn('m', '크게') + fontBtn('l', '아주 크게') + '</div></section>';
-  html += '<section class="setting"><div class="setting-title">기록 백업 / 복원</div>' +
-    '<p class="backup-note">푼 문제와 ‘다시 볼 문제’는 이 브라우저에만 저장돼요. 다른 기기(PC·폰)로 옮기려면 파일로 내보낸 뒤 그 기기에서 불러오세요.</p>' +
-    '<div class="seg" role="group" aria-label="기록 백업과 복원">' +
-    '<button type="button" class="segbtn" data-act="export">기록 내보내기</button>' +
-    '<button type="button" class="segbtn" data-act="import">기록 불러오기</button>' +
-    '</div>' +
-    '<input type="file" id="importfile" accept=".json,application/json" hidden>' +
-    (S.backupMsg ? '<p class="note strong" id="backupmsg" role="status">' + esc(S.backupMsg) + '</p>' : '') +
-    '</section>';
   html += ghSectionHtml();
   html += '<div class="fineprint">' +
     '<p>• 필기: 2023년 1회 ~ 2026년 3회, 12회차 1,125문항 (2026년 3회는 복원된 25문항)</p>' +
@@ -1310,14 +1301,6 @@ function viewQuestion() {
 }
 
 /* ---------- render ---------- */
-function mountGh() {
-  var a = document.getElementById('ghlink');
-  var m = document.getElementById('ghmount');
-  var h = document.getElementById('ghhold');
-  if (!a) return;
-  if (m) { if (a.parentNode !== m) { try { m.appendChild(a); } catch (e) {} } }
-  else if (h && a.parentNode !== h) { try { h.appendChild(a); } catch (e) {} }
-}
 function holdAsk() {
   var a = document.getElementById('asklink');
   var h = document.getElementById('askhold');
@@ -1334,7 +1317,6 @@ function render() {
   else html = viewQuestion();
   holdAsk();
   app.innerHTML = html;
-  mountGh();
   document.documentElement.setAttribute('data-font', S.font);
   app.className = (S.screen === 'q') ? 'has-bottom-nav' : '';
 }
@@ -1453,73 +1435,6 @@ function saveAsk() {
   if (it && it.exam === 's') payload.answer = S.drafts[ref] || '';
   try { LS.setItem('ask:last', JSON.stringify(payload)); } catch (e) {}
 }
-function pad2(n) { return (n < 10 ? '0' : '') + n; }
-function exportProgress() {
-  var data = {
-    app: 'jeongcheogi-2027',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    grades: GRADES,
-    books: Object.keys(BOOKS),
-    font: S.font
-  };
-  var d = new Date();
-  var name = '정보처리기사-기록-' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '.json';
-  try {
-    var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url; a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 2000);
-    S.backupMsg = '기록 파일 ‘' + name + '’을(를) 내려받았어요. (' + Object.keys(GRADES).length + '문항 채점 · 다시 볼 문제 ' + Object.keys(BOOKS).length + '개)';
-    render();
-  } catch (e) {
-    S.backupMsg = '내보내기에 실패했어요. 브라우저를 바꿔 다시 해 보세요.';
-    render();
-  }
-}
-function importProgress(file) {
-  if (!file) return;
-  var reader = new FileReader();
-  reader.onload = function () {
-    var data;
-    try { data = JSON.parse(String(reader.result)); } catch (e) { data = null; }
-    if (!data || typeof data !== 'object' || data.app !== 'jeongcheogi-2027') {
-      S.backupMsg = '기록 파일을 읽지 못했어요. 이 사이트에서 내보낸 .json 파일을 골라 주세요.';
-      render(); return;
-    }
-    var ng = 0, nb = 0, k, nowIso = syncNowIso();
-    if (data.grades && typeof data.grades === 'object') {
-      for (k in data.grades) {
-        if (!Object.prototype.hasOwnProperty.call(data.grades, k)) continue;
-        if (!ITEMS[k]) continue;
-        var v = data.grades[k];
-        if (v !== 'o' && v !== 'x') continue;
-        try { LS.setItem(k, v); } catch (e) {}
-        stampSyncKey(k, nowIso);
-        ng++;
-      }
-    }
-    if (Object.prototype.toString.call(data.books) === '[object Array]') {
-      for (var i = 0; i < data.books.length; i++) {
-        k = data.books[i];
-        if (ITEMS[k]) { try { LS.setItem('b:' + k, '1'); } catch (e2) {} stampSyncKey('b:' + k, nowIso); nb++; }
-      }
-    }
-    if (data.font === 's' || data.font === 'm' || data.font === 'l') { try { LS.setItem('pref:font', data.font); } catch (e3) {} stampSyncKey('pref:font', nowIso); }
-    loadStorage();
-    S.backupMsg = '기록을 불러왔어요. (' + ng + '문항 채점 · 다시 볼 문제 ' + nb + '개)';
-    render();
-  };
-  reader.onerror = function () {
-    S.backupMsg = '파일을 읽지 못했어요. 다시 시도해 주세요.';
-    render();
-  };
-  reader.readAsText(file, 'utf-8');
-}
 /* ---------- PC 웹: GitHub 연결·올리기 ---------- */
 var GH_API = 'https://api.github.com/repos/' + SYNC_REPO + '/contents/progress.js';
 function ghHeaders(tk) {
@@ -1543,7 +1458,7 @@ function ghErrText(status) {
 function ghSectionHtml() {
   var tok = !!ghToken();
   var h = '<section class="setting"><div class="setting-title">GitHub 기록 동기화</div>';
-  h += '<p class="backup-note">GitHub 토큰을 넣어 연결하면, 이 브라우저에 푼 기록과 폰에서 푼 기록을 합쳐 GitHub에 올릴 수 있어요. 토큰은 이 브라우저에만 저장되고 사이트·기록 파일에는 남지 않아요.</p>';
+  h += '<p class="setting-note">GitHub 토큰을 넣어 연결하면, 이 브라우저에 푼 기록과 폰에서 푼 기록을 합쳐 GitHub에 올릴 수 있어요. 토큰은 이 브라우저에만 저장되고 사이트·기록 파일에는 남지 않아요.</p>';
   if (!tok) {
     h += '<div class="ghrow">' +
       '<input id="ghtoken" class="searchinput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="GitHub 토큰 붙여넣기" aria-label="GitHub 토큰">' +
@@ -2026,11 +1941,6 @@ function onClick(e) {
     ghDisconnect();
   } else if (act === 'ghupload') {
     ghUpload();
-  } else if (act === 'export') {
-    exportProgress();
-  } else if (act === 'import') {
-    var fi = document.getElementById('importfile');
-    if (fi) { fi.value = ''; fi.click(); }
   } else if (act === 'figzoom') {
     toggleFigZoom(el);
   } else if (act === 'font') {
@@ -2049,16 +1959,10 @@ function onInput(e) {
     if (ref) S.drafts[ref] = e.target.value;
   }
 }
-function onChange(e) {
-  if (e.target && e.target.id === 'importfile') {
-    importProgress(e.target.files && e.target.files[0]);
-  }
-}
 function bindEvents() {
   app.addEventListener('click', onClick);
   app.addEventListener('submit', onSubmit);
   app.addEventListener('input', onInput);
-  app.addEventListener('change', onChange);
 }
 
 /* ---------- init ---------- */
