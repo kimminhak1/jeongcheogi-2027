@@ -258,6 +258,7 @@ pre.code { margin: 12px 0 0; padding: 14px; border-radius: 12px; background: var
 .btn-book.on { background: var(--amber-solid); color: #fff; }
 .asklink { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 0 18px; border-radius: 14px; background: var(--fill); color: var(--text); font-size: .95rem; font-weight: 800; text-align: center; text-decoration: none; cursor: pointer; transition: transform .12s ease-out; }
 .asklink:active { transform: scale(.97); }
+.askwebmsg { text-align: center; }
 #askhold { display: none; }
 
 /* ---------- silgi content ---------- */
@@ -299,6 +300,7 @@ summary { font-weight: 700; cursor: pointer; }
 </head>
 <body>
 <div id="app"></div>
+<div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
 <script src="data-filgi.js"></script>
 <script src="data-silgi.js"></script>
@@ -1080,7 +1082,7 @@ function viewYegam() {
     }
     html += '</div>';
   }
-  html += '<p class="note below">예상문제는 2027년 개편 출제기준에 맞춰 새로 지은 문제입니다. 기출문제와 따로 채점·저장되고, 해설도 그대로 볼 수 있어요.</p>';
+  html += '<p class="note below">예상문제는 2027년 개편 출제기준에 맞춰 새로 지은 문제입니다. 기출문제와 따로 채점·저장되고, 해설과 ‘피클에게 이 문제 설명 듣기’도 그대로 쓸 수 있어요.</p>';
   return html;
 }
 function viewTopics() {
@@ -1578,6 +1580,7 @@ function ghPushBranch(tk, branch, local) {
     }).then(function (res) {
       if (!res.ok) return res;
       var remote = (res.p && res.p.values) ? { values: res.p.values, stamps: res.p.stamps || {} } : { values: {}, stamps: {} };
+      askWebPreMerge(remote, local);
       var merged = syncMergeProgress(remote, local);
       var body = formatProgressJs({ updated: syncNowIso(), values: merged.values, stamps: merged.stamps });
       var payload = {
@@ -1611,6 +1614,185 @@ function ghB64Decode(b64) {
   for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new TextDecoder('utf-8').decode(bytes);
 }
+
+/* ---------- PC 웹: '피클에게 이 문제 설명 듣기' → ask:web 대기열 ----------
+   값 형식(문자열 하나): {"pending":[{"ref":"f:2025-2:4","at":"2026-12-22T04:10:00+09:00"}],"handled":[]}
+   - pending: 아직 피클이 설명 도표를 만들지 않은 요청(대기열). 같은 문제를 다시 누르면 추가하지 않고 at만 새로 고침. */
+var ASK_WEB_KEY = 'ask:web';
+var ASK_WEB_MSG_NEW = '요청 담김 · GitHub에 올리기를 누르면 피클이 확인합니다';
+var ASK_WEB_MSG_OLD = '이미 담김 · GitHub에 올리기를 누르면 피클이 확인합니다';
+function askWebNowIso() {
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  var k = new Date(Date.now() + 9 * 3600 * 1000);
+  return k.getUTCFullYear() + '-' + p2(k.getUTCMonth() + 1) + '-' + p2(k.getUTCDate()) +
+    'T' + p2(k.getUTCHours()) + ':' + p2(k.getUTCMinutes()) + ':' + p2(k.getUTCSeconds()) + '+09:00';
+}
+function askWebEntry(e) {
+  if (e && typeof e === 'object') {
+    var r = typeof e.ref === 'string' ? e.ref : '';
+    var at = typeof e.at === 'string' ? e.at : '';
+    return r ? { ref: r, at: at } : null;
+  }
+  if (typeof e === 'string' && e) return { ref: e, at: '' };
+  return null;
+}
+function askWebParse(v) {
+  var o = null;
+  try { o = JSON.parse(String(v == null ? '' : v)); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object') o = {};
+  var out = { pending: [], handled: [] }, i, e;
+  var pa = Array.isArray(o.pending) ? o.pending : [];
+  var ha = Array.isArray(o.handled) ? o.handled : [];
+  for (i = 0; i < pa.length; i++) { e = askWebEntry(pa[i]); if (e) out.pending.push(e); }
+  for (i = 0; i < ha.length; i++) { e = askWebEntry(ha[i]); if (e) out.handled.push(e); }
+  return out;
+}
+function askWebCmp(a, b) {
+  var ta = syncStampMs(a.at), tb = syncStampMs(b.at);
+  if (ta !== tb) return ta < tb ? -1 : 1;
+  return a.ref < b.ref ? -1 : (a.ref > b.ref ? 1 : 0);
+}
+/* 두 대기열의 합집합(같은 문제는 at이 더 새로운 쪽). handled에 at이 있고 그게 pending의 at보다
+   새로우면 '처리됨'이 이긴다(피클이 처리 표시한 요청이 다른 기기의 옛 pending으로 되살아나지 않게). */
+function askWebUnion(a, b) {
+  var x = (typeof a === 'string' || a == null) ? askWebParse(a) : a;
+  var y = (typeof b === 'string' || b == null) ? askWebParse(b) : b;
+  var pend = {}, hand = {}, out = { pending: [], handled: [] }, i, e, cur, r;
+  function eat(q) {
+    for (i = 0; i < q.pending.length; i++) {
+      e = q.pending[i]; cur = pend[e.ref];
+      if (!cur || askWebCmp(e, cur) > 0) pend[e.ref] = { ref: e.ref, at: e.at };
+    }
+    for (i = 0; i < q.handled.length; i++) {
+      e = q.handled[i]; cur = hand[e.ref];
+      if (!cur || askWebCmp(e, cur) > 0) hand[e.ref] = { ref: e.ref, at: e.at };
+    }
+  }
+  eat(x); eat(y);
+  function handledWins(pe, he) {
+    return !!(he && syncStampMs(he.at) >= 0 && syncStampMs(he.at) >= syncStampMs(pe.at));
+  }
+  for (r in pend) if (syncHas(pend, r)) {
+    if (handledWins(pend[r], hand[r])) continue;
+    out.pending.push({ ref: pend[r].ref, at: pend[r].at });
+  }
+  for (r in hand) if (syncHas(hand, r)) {
+    if (pend[r] && !handledWins(pend[r], hand[r])) continue;
+    out.handled.push({ ref: hand[r].ref, at: hand[r].at });
+  }
+  out.pending.sort(askWebCmp);
+  out.handled.sort(askWebCmp);
+  return out;
+}
+function askWebFormat(q) {
+  var p = [], h = [], i;
+  for (i = 0; i < q.pending.length; i++) p.push({ ref: q.pending[i].ref, at: q.pending[i].at });
+  for (i = 0; i < q.handled.length; i++) h.push({ ref: q.handled[i].ref, at: q.handled[i].at });
+  return JSON.stringify({ pending: p, handled: h });
+}
+function askWebLoad() {
+  var v = null;
+  try { v = LS.getItem(ASK_WEB_KEY); } catch (e) {}
+  return askWebParse(v);
+}
+function askWebStore(q) {
+  var str = askWebFormat(q);
+  try { LS.setItem(ASK_WEB_KEY, str); } catch (e) {}
+  return str;
+}
+function askWebHas(q, ref) {
+  for (var i = 0; i < q.pending.length; i++) if (q.pending[i].ref === ref) return true;
+  return false;
+}
+function askWebAdd(q, ref, at) {
+  var i, found = false, keep = [];
+  for (i = 0; i < q.pending.length; i++) if (q.pending[i].ref === ref) { q.pending[i].at = at; found = true; }
+  if (!found) q.pending.push({ ref: ref, at: at });
+  for (i = 0; i < q.handled.length; i++) if (q.handled[i].ref !== ref) keep.push(q.handled[i]);
+  q.handled = keep;
+  return q;
+}
+/* merge 엔진을 부르기 전에 양쪽 ask:web을 합집합으로 맞춘다(덮어쓰기 충돌 방지).
+   엔진(syncMergeProgress 등)은 건드리지 않고, 양쪽 값이 같아져 합집합이 그대로 남는다. */
+function askWebPreMerge(remote, local) {
+  var rv = (remote && remote.values) ? remote.values : {};
+  var lv = (local && local.values) ? local.values : {};
+  var rs = (remote && remote.stamps) ? remote.stamps : {};
+  var ls = (local && local.stamps) ? local.stamps : {};
+  if (rv[ASK_WEB_KEY] == null && lv[ASK_WEB_KEY] == null) return;
+  var u = askWebFormat(askWebUnion(rv[ASK_WEB_KEY], lv[ASK_WEB_KEY]));
+  var rOld = rv[ASK_WEB_KEY] == null ? '' : String(rv[ASK_WEB_KEY]);
+  var lOld = lv[ASK_WEB_KEY] == null ? '' : String(lv[ASK_WEB_KEY]);
+  var changed = (u !== rOld) || (u !== lOld);
+  rv[ASK_WEB_KEY] = u; lv[ASK_WEB_KEY] = u;
+  var st = changed ? syncNowIso()
+    : (syncStampMs(rs[ASK_WEB_KEY]) >= syncStampMs(ls[ASK_WEB_KEY])
+       ? (rs[ASK_WEB_KEY] || ls[ASK_WEB_KEY] || '') : (ls[ASK_WEB_KEY] || rs[ASK_WEB_KEY] || ''));
+  if (st) { rs[ASK_WEB_KEY] = st; ls[ASK_WEB_KEY] = st; }
+}
+function webAskSave() {
+  var ref = (S.list && S.list[S.idx]) ? S.list[S.idx] : '';
+  if (!ref) return;
+  var q = askWebLoad();
+  var already = askWebHas(q, ref);
+  q = askWebAdd(q, ref, askWebNowIso());
+  askWebStore(q);
+  try { stampSyncKey(ASK_WEB_KEY, syncNowIso()); } catch (e) {}
+  S.askWebFlash = { ref: ref, text: already ? ASK_WEB_MSG_OLD : ASK_WEB_MSG_NEW };
+  webAskSyncUi();
+}
+function webAskSyncUi() {
+  var ref = (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
+  var m = document.getElementById('askmount');
+  var p = document.getElementById('askwebmsg');
+  if (!ref || !m) { if (p && p.parentNode) p.parentNode.removeChild(p); return; }
+  if (S.askWebFlash && S.askWebFlash.ref !== ref) S.askWebFlash = null;
+  var pending = askWebHas(askWebLoad(), ref);
+  var text = pending ? (S.askWebFlash ? S.askWebFlash.text : ASK_WEB_MSG_OLD) : '';
+  if (!text) { if (p && p.parentNode) p.parentNode.removeChild(p); return; }
+  if (!p) {
+    p = document.createElement('p');
+    p.id = 'askwebmsg';
+    p.className = 'note askwebmsg';
+    p.setAttribute('role', 'status');
+  }
+  if (p.textContent !== text) p.textContent = text;
+  if (p.parentNode !== m || m.lastChild !== p) m.appendChild(p);
+}
+/* 기존 함수(syncApplyRemote·render·applyGrades)는 그대로 두고, 호출 앞뒤에서 ask:web만 합집합으로 맞춘다 */
+(function () {
+  var baseApplyRemote = syncApplyRemote;
+  syncApplyRemote = function (P) {
+    try {
+      if (P && typeof P === 'object' && P.values && typeof P.values === 'object') {
+        var localRaw = null;
+        try { localRaw = LS.getItem(ASK_WEB_KEY); } catch (e0) {}
+        var remoteRaw = P.values[ASK_WEB_KEY];
+        if (localRaw != null || remoteRaw != null) {
+          var u = askWebFormat(askWebUnion(remoteRaw, localRaw));
+          var rOld = remoteRaw == null ? '' : String(remoteRaw);
+          var lOld = localRaw == null ? '' : String(localRaw);
+          var changed = (u !== rOld) || (u !== lOld);
+          var vals = {}, sts = {}, k;
+          for (k in P.values) if (syncHas(P.values, k)) vals[k] = P.values[k];
+          if (P.stamps && typeof P.stamps === 'object') for (k in P.stamps) if (syncHas(P.stamps, k)) sts[k] = P.stamps[k];
+          vals[ASK_WEB_KEY] = u;
+          var rst = (P.stamps && P.stamps[ASK_WEB_KEY]) ? P.stamps[ASK_WEB_KEY] : '';
+          var lst = (readSyncMeta().stamps || {})[ASK_WEB_KEY] || '';
+          sts[ASK_WEB_KEY] = changed ? syncNowIso() : (rst || lst || syncNowIso());
+          P = { updated: P.updated, values: vals, stamps: sts };
+        }
+      }
+    } catch (e1) {}
+    var r = baseApplyRemote(P);
+    try { webAskSyncUi(); } catch (e2) {}
+    return r;
+  };
+  var baseRender = render;
+  render = function () { baseRender(); try { webAskSyncUi(); } catch (e3) {} };
+  var baseGrades = applyGrades;
+  applyGrades = function () { baseGrades(); try { webAskSyncUi(); } catch (e4) {} };
+})();
 function toggleBook() {
   var ref = S.list[S.idx];
   if (!ref) return;
@@ -1955,6 +2137,7 @@ function onClick(e) {
     toggleBook();
   } else if (act === 'ask') {
     saveAsk();
+    webAskSave();
   } else if (act === 'ghconnect') {
     ghConnect();
   } else if (act === 'ghdisconnect') {
