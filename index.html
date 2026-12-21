@@ -6,6 +6,52 @@
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
+<script>
+window.BUILD_ID = "20261222T062745";
+(function () {
+  /* PC 빌드 전용: version.json을 캐시 없이 받아 원격 build가 다르면 ?v=<원격 build>로 한 번만 새로 연다.
+     (build_pages.py가 심음. 폰 미니앱 원본에는 없음) */
+  var started = Date.now();
+  var selfBuild = window.BUILD_ID;
+  var KEY = '__buildReloadTried';
+  if (!selfBuild || typeof fetch !== 'function') return;
+  var interacted = false;
+  function mark() { interacted = true; }
+  var evs = ['pointerdown', 'keydown', 'input', 'touchstart', 'wheel', 'scroll'];
+  for (var i = 0; i < evs.length; i++) {
+    try { window.addEventListener(evs[i], mark, { passive: true }); } catch (e) {}
+  }
+  var ss = null;
+  try { ss = window.sessionStorage; } catch (e0) {}
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+    return (r && r.ok) ? r.json() : null;
+  }).then(function (v) {
+    var remote = (v && typeof v.build === 'string') ? v.build.replace(/^\s+|\s+$/g, '') : '';
+    if (!remote) return;
+    if (remote === selfBuild) {
+      try { if (ss) ss.removeItem(KEY); } catch (e1) {}
+      return;
+    }
+    /* 로드 후 1.5초가 지났거나 사용자가 이미 화면을 만졌으면 자동 새로고침하지 않는다 */
+    if (Date.now() - started > 1500) return;
+    if (interacted || (window.scrollY || 0) > 0) return;
+    var ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
+    try {
+      if (typeof S !== 'undefined' && S) {
+        if (S.screen !== 'home') return;
+        if (S.drafts && Object.keys(S.drafts).length) return;
+      }
+    } catch (e2) {}
+    try {
+      if (!ss) return;
+      if (ss.getItem(KEY) === remote) return;
+      ss.setItem(KEY, remote);
+    } catch (e3) { return; }
+    location.replace(location.pathname + '?v=' + encodeURIComponent(remote) + location.hash);
+  }).catch(function () {});
+})();
+</script>
 <style>
 :root {
   --ground: #F6F7F9;
@@ -303,14 +349,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js"></script>
-<script src="data-silgi.js"></script>
-<script src="data-yegam.js"></script>
-<script src="figs-1.js"></script>
-<script src="figs-2.js"></script>
-<script src="figs-3.js"></script>
-<script src="figs-4.js"></script>
-<script src="progress.js"></script>
+<script src="data-filgi.js?v=20261222T062745"></script>
+<script src="data-silgi.js?v=20261222T062745"></script>
+<script src="data-yegam.js?v=20261222T062745"></script>
+<script src="figs-1.js?v=20261222T062745"></script>
+<script src="figs-2.js?v=20261222T062745"></script>
+<script src="figs-3.js?v=20261222T062745"></script>
+<script src="figs-4.js?v=20261222T062745"></script>
+<script src="progress.js?v=20261222T062745"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
