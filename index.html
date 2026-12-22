@@ -7,12 +7,18 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261222T202941";
+window.BUILD_ID = "20261222T205812";
 (function () {
-  /* PC 빌드 전용: version.json을 캐시 없이 받아 원격 build가 다르면
-     - 처음 열 때(1.5초 안·home·무입력·스크롤 없음·초안 없음): 기존처럼 ?v=<원격 build>로 한 번 자동으로 새로 연다.
-     - 문제를 풀거나 목록·메뉴를 보고 있을 때: 강제로 새로 고치지 않고 위쪽에 얇은 알림 바('지금 반영' / '나중에')만 띄운다.
-     - 뒤로가기(goBack) 때: 업데이트가 있으면 미채점 초안이 없을 때 ?v= 주소로 자동으로 새로 연다.
+  /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
+     - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
+       · 처음 열 때(1.5초 안·home·무입력·스크롤 없음·초안 없음): ?v=<원격 build>로 한 번 자동으로 새로 연다.
+       · 문제를 풀거나 목록·메뉴를 보고 있을 때: 강제로 새로 고치지 않고 위쪽에 얇은 알림 바('지금 반영' / '나중에')만 띄운다.
+       · 뒤로가기(goBack) 때: 미채점 초안이 없으면 ?v= 주소로 자동으로 새로 연다.
+     - (B) version.json은 그대로인데 progress.js의 updated가 더 새로우면(폰의 'GitHub에 올리기'로 기록만 갱신):
+       · 페이지 이동 없이 받아온 progress.js를 syncApplyRemote로 병합하고 화면을 다시 그린다(캐시·리로드 루프 없음).
+       · 처음 열 때와 홈·무입력·스크롤 없음·초안 없음이면 자동 반영, 아니면 알림 바만('지금 반영' → 병합·다시 그리기).
+       · 뒤로가기(goBack) 때: 알림 바 없이 바로 병합·다시 그린다.
+     - '나중에'는 같은 (build, updated) 조합이면 닫힌 상태를 유지하고, 새 build 또는 더 새 updated가 오면 다시 띄운다.
      (build_pages.py가 심음. 폰 미니앱 원본에는 없음) */
   var started = Date.now();
   var selfBuild = window.BUILD_ID;
@@ -29,8 +35,49 @@ window.BUILD_ID = "20261222T202941";
 
   var CHECK_GAP = 15000;    /* 주기·탭 복귀 확인 사이 최소 간격 */
   var BACK_GAP = 15000;     /* 뒤로가기 때 다시 확인할 최소 간격 */
-  var lastCheck = 0, checking = false, pending = '', dismissed = '';
+  var lastCheck = 0, checking = false;
+  var pendingBuild = '';    /* 지금 페이지와 다른 원격 build(새 빌드) */
+  var pendingRecord = null; /* { updated, P }: 아직 반영하지 않은 새 progress.js */
+  var dismissedKey = '';    /* '나중에'로 닫아 둔 (build, updated) 조합 */
+  var selfUpdated = '';     /* 이 페이지가 기준으로 삼는 progress.js의 updated */
+  var selfUpdatedInit = false;
+  var lastRemoteUpdated = null;
 
+  function captureInitialUpdated() {
+    /* 페이지가 처음 읽은 progress.js(window.REMOTE_PROGRESS.updated)를 기준값으로 잡는다 */
+    if (selfUpdatedInit) return;
+    try {
+      if (window.REMOTE_PROGRESS && typeof window.REMOTE_PROGRESS === 'object') {
+        if (typeof window.REMOTE_PROGRESS.updated === 'string') {
+          selfUpdated = window.REMOTE_PROGRESS.updated;
+          selfUpdatedInit = true;
+        }
+      } else if (document.readyState === 'complete') {
+        selfUpdatedInit = true;
+      }
+    } catch (e1) {}
+  }
+  function isNewerUpdated(remote, self) {
+    if (!remote) return false;
+    if (!self) return true;
+    if (remote === self) return false;
+    var tr = Date.parse(remote), ts = Date.parse(self);
+    if (!isNaN(tr) && !isNaN(ts)) return tr > ts;
+    return true; /* 시각 비교가 안 되면 값이 다르므로 새 업데이트로 본다 */
+  }
+  function parseProgressText(txt) {
+    try {
+      var m = String(txt || '').match(/window\.REMOTE_PROGRESS\s*=\s*(\{[\s\S]*\})\s*;?\s*$/);
+      if (!m) return null;
+      return JSON.parse(m[1]);
+    } catch (e2) { return null; }
+  }
+  function pendingKey() {
+    var b = pendingBuild || selfBuild;
+    var u = pendingRecord ? pendingRecord.updated
+          : (lastRemoteUpdated != null ? lastRemoteUpdated : (selfUpdated || ''));
+    return b + '|' + u;
+  }
   function reloadUrl(remote) {
     return location.pathname + '?v=' + encodeURIComponent(remote) + location.hash;
   }
@@ -71,47 +118,88 @@ window.BUILD_ID = "20261222T202941";
       return true;
     } catch (e5) { return false; }
   }
-  function showBar(remote) {
-    if (dismissed === remote) return;
-    if (typeof window.updBarShow === 'function') {
-      window.updBarShow(function () {
-        /* '지금 반영': 사용자가 직접 눌렀으니 시도 기록을 남기고 최신 ?v= 주소로 바로 연다 */
-        try { if (ss) ss.setItem(KEY, remote); } catch (e6) {}
-        location.replace(reloadUrl(remote));
-      }, function () {
-        /* '나중에': 이번 원격 build에 대해선 다시 띄우지 않는다(새 build가 나오면 다시) */
-        dismissed = remote;
-      });
-    }
+  /* 새 progress.js를 페이지 이동 없이 지금 기록에 병합하고 현재 화면을 다시 그린다(초안은 S.drafts에 그대로 남는다) */
+  function applyRecord(rec) {
+    if (!rec) return false;
+    if (rec.updated) selfUpdated = rec.updated;
+    selfUpdatedInit = true;
+    pendingRecord = null;
+    hideBar();
+    var ok = false;
+    try {
+      if (typeof window.syncApplyRemote === 'function' && rec.P && rec.P.values && typeof rec.P.values === 'object') {
+        window.syncApplyRemote(rec.P);
+        ok = true;
+      }
+    } catch (e6) {}
+    if (!ok) return false;
+    /* 문제 화면은 syncApplyRemote가 다시 그리지 않는 경우가 있어(도표 변화 없음 등) 한 번 더 그린다 */
+    try {
+      if (typeof window.render === 'function' && typeof S !== 'undefined' && S && S.screen === 'q') {
+        window.render();
+        if (typeof window.applyReveal === 'function') window.applyReveal(false);
+      }
+    } catch (e7) {}
+    return true;
+  }
+  function showBar() {
+    var key = pendingKey();
+    if (dismissedKey === key) return;
+    if (typeof window.updBarShow !== 'function') return;
+    window.updBarShow(function () {
+      /* '지금 반영': 새 빌드면 시도 기록을 남기고 최신 ?v= 주소로 새로 열고, 새 기록만이면 병합·다시 그리기 */
+      if (pendingBuild) {
+        try { if (ss) ss.setItem(KEY, pendingBuild); } catch (e8) {}
+        location.replace(reloadUrl(pendingBuild));
+        return;
+      }
+      if (pendingRecord) { if (applyRecord(pendingRecord)) return; }
+      hideBar();
+    }, function () {
+      /* '나중에': 지금의 (build, updated) 조합에 대해선 다시 띄우지 않는다(새 build·더 새 updated가 오면 다시) */
+      dismissedKey = pendingKey();
+    });
   }
   function hideBar() {
-    if (typeof window.updBarHide === 'function') { try { window.updBarHide(); } catch (e7) {} }
+    if (typeof window.updBarHide === 'function') { try { window.updBarHide(); } catch (e9) {} }
   }
-  function handle(remote, reason) {
-    if (!remote) return;
-    if (remote === selfBuild) {
-      pending = ''; dismissed = '';
-      try { if (ss) ss.removeItem(KEY); } catch (e8) {}
-      hideBar();
-      return;
+  function handle(remoteBuild, rec, reason) {
+    var buildChanged = !!(remoteBuild && remoteBuild !== selfBuild);
+    if (remoteBuild && !buildChanged) {
+      /* 원격 build가 지금 페이지와 같다: 남아 있던 새 빌드 대기와 시도 기록을 지운다 */
+      pendingBuild = '';
+      try { if (ss) ss.removeItem(KEY); } catch (e10) {}
     }
-    pending = remote;
+    if (buildChanged) pendingBuild = remoteBuild;
+    if (rec) pendingRecord = rec;
+    if (!pendingBuild && !pendingRecord) { hideBar(); return; }
+
     if (reason === 'load') {
-      /* 로드 직후 1.5초 안·홈·무입력·무스크롤·초안 없음이면 기존처럼 자동 새로고침 */
+      /* 로드 직후 1.5초 안·홈·무입력·무스크롤·초안 없음이면 자동 반영 */
       if (Date.now() - started <= 1500 && canAutoReload()) {
-        if (reloadTo(remote)) return;
+        if (pendingBuild) { if (reloadTo(pendingBuild)) return; }
+        else if (pendingRecord && applyRecord(pendingRecord)) return;
       }
-      showBar(remote);
+      showBar();
       return;
     }
     if (reason === 'back') {
-      if (!hasPendingDraft() && reloadTo(remote)) return;
-      showBar(remote);
+      /* 뒤로가기: 새 기록은 알림 바 없이 바로 병합·다시 그리기, 새 빌드는 미채점 초안이 없을 때만 새로 열기 */
+      if (pendingBuild) {
+        if (!hasPendingDraft() && reloadTo(pendingBuild)) return;
+        showBar();
+        return;
+      }
+      if (pendingRecord && applyRecord(pendingRecord)) return;
+      showBar();
       return;
     }
-    /* 주기(timer)·탭 복귀(visible): 홈에서 아무것도 안 했으면 자동 새로고침, 아니면 알림 바만 */
-    if (canAutoReload() && reloadTo(remote)) return;
-    showBar(remote);
+    /* 탭 복귀(visible): 홈에서 아무것도 안 했으면 자동 반영, 아니면 알림 바만 */
+    if (canAutoReload()) {
+      if (pendingBuild) { if (reloadTo(pendingBuild)) return; }
+      if (pendingRecord && applyRecord(pendingRecord)) return;
+    }
+    showBar();
   }
   function check(reason) {
     if (checking) return;
@@ -123,23 +211,41 @@ window.BUILD_ID = "20261222T202941";
     }
     checking = true;
     lastCheck = now;
+    captureInitialUpdated();
     try {
-      fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      var fv = fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
         return (r && r.ok) ? r.json() : null;
-      }).then(function (v) {
+      }).catch(function () { return null; });
+      var fp = fetch('progress.js?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        return (r && r.ok) ? r.text() : '';
+      }).then(function (txt) {
+        return parseProgressText(txt);
+      }).catch(function () { return null; });
+      Promise.all([fv, fp]).then(function (res) {
         checking = false;
         lastCheck = Date.now();
+        var v = res[0], P = res[1];
         var remote = (v && typeof v.build === 'string') ? v.build.replace(/^\s+|\s+$/g, '') : '';
-        handle(remote, reason);
+        var rec = null;
+        if (P && typeof P === 'object' && typeof P.updated === 'string') {
+          lastRemoteUpdated = P.updated;
+          if (isNewerUpdated(P.updated, selfUpdated)) rec = { updated: P.updated, P: P };
+        }
+        handle(remote, rec, reason);
       }).catch(function () { checking = false; });
-    } catch (e9) { checking = false; }
+    } catch (e11) { checking = false; }
   }
-  /* 뒤로가기(goBack) 끝에서 index.html이 부른다: 이미 새 build를 알고 있으면 초안 없을 때 바로 새로 열고,
+  /* 뒤로가기(goBack) 끝에서 index.html이 부른다: 이미 새 기록·새 build를 알고 있으면 바로 반영하고,
      아니면 마지막 확인이 15초 이상 지났을 때만 가볍게 다시 확인한다. */
   window.__pcAfterBack = function () {
-    if (pending && pending !== selfBuild) {
-      if (!hasPendingDraft() && reloadTo(pending)) return;
-      showBar(pending);
+    if (pendingBuild || pendingRecord) {
+      if (pendingBuild) {
+        if (!hasPendingDraft() && reloadTo(pendingBuild)) return;
+        showBar();
+        return;
+      }
+      if (pendingRecord && applyRecord(pendingRecord)) return;
+      showBar();
       return;
     }
     if (Date.now() - lastCheck >= BACK_GAP) check('back');
@@ -486,14 +592,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261222T202941"></script>
-<script src="data-silgi.js?v=20261222T202941"></script>
-<script src="data-yegam.js?v=20261222T202941"></script>
-<script src="figs-1.js?v=20261222T202941"></script>
-<script src="figs-2.js?v=20261222T202941"></script>
-<script src="figs-3.js?v=20261222T202941"></script>
-<script src="figs-4.js?v=20261222T202941"></script>
-<script src="progress.js?v=20261222T202941"></script>
+<script src="data-filgi.js?v=20261222T205812"></script>
+<script src="data-silgi.js?v=20261222T205812"></script>
+<script src="data-yegam.js?v=20261222T205812"></script>
+<script src="figs-1.js?v=20261222T205812"></script>
+<script src="figs-2.js?v=20261222T205812"></script>
+<script src="figs-3.js?v=20261222T205812"></script>
+<script src="figs-4.js?v=20261222T205812"></script>
+<script src="progress.js?v=20261222T205812"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
