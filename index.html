@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261222T201953";
+window.BUILD_ID = "20261222T202941";
 (function () {
   /* PC 빌드 전용: version.json을 캐시 없이 받아 원격 build가 다르면
      - 처음 열 때(1.5초 안·home·무입력·스크롤 없음·초안 없음): 기존처럼 ?v=<원격 build>로 한 번 자동으로 새로 연다.
@@ -28,7 +28,6 @@ window.BUILD_ID = "20261222T201953";
   try { ss = window.sessionStorage; } catch (e0) {}
 
   var CHECK_GAP = 15000;    /* 주기·탭 복귀 확인 사이 최소 간격 */
-  var CHECK_EVERY = 60000;  /* 주기 확인 간격 */
   var BACK_GAP = 15000;     /* 뒤로가기 때 다시 확인할 최소 간격 */
   var lastCheck = 0, checking = false, pending = '', dismissed = '';
 
@@ -148,8 +147,7 @@ window.BUILD_ID = "20261222T201953";
   /* 페이지의 스크립트를 다 받은 뒤(load) 확인한다 — 확인이 빠르면 내려받던 스크립트가 끊길 수 있다 */
   if (document.readyState === 'complete') check('load');
   else window.addEventListener('load', function () { check('load'); }, { once: true });
-  /* 이후 60초마다 + 탭/창이 다시 보일 때 가볍게 확인한다 */
-  if (typeof setInterval === 'function') setInterval(function () { check('timer'); }, CHECK_EVERY);
+  /* 탭/창이 다시 보일 때 가볍게 확인한다 */
   document.addEventListener('visibilitychange', function () { if (!document.hidden) check('visible'); });
 })();
 </script>
@@ -488,14 +486,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261222T201953"></script>
-<script src="data-silgi.js?v=20261222T201953"></script>
-<script src="data-yegam.js?v=20261222T201953"></script>
-<script src="figs-1.js?v=20261222T201953"></script>
-<script src="figs-2.js?v=20261222T201953"></script>
-<script src="figs-3.js?v=20261222T201953"></script>
-<script src="figs-4.js?v=20261222T201953"></script>
-<script src="progress.js?v=20261222T201953"></script>
+<script src="data-filgi.js?v=20261222T202941"></script>
+<script src="data-silgi.js?v=20261222T202941"></script>
+<script src="data-yegam.js?v=20261222T202941"></script>
+<script src="figs-1.js?v=20261222T202941"></script>
+<script src="figs-2.js?v=20261222T202941"></script>
+<script src="figs-3.js?v=20261222T202941"></script>
+<script src="figs-4.js?v=20261222T202941"></script>
+<script src="progress.js?v=20261222T202941"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -1020,9 +1018,8 @@ function resetModalHtml() {
    - '지금 반영'을 누르면 최신 내용을 병합해 지금 화면을 다시 그린다.
    - '나중에'를 누르면 이번 원격 내용에 대해선 다시 띄우지 않는다(원격 내용이 또 바뀌면 다시 띄운다).
    - 뒤로가기(goBack) 때: 새 내용이 있으면 바로 반영한다(PC 웹은 build_pages.py가 심은 스크립트가 처리).
-   - 60초마다, 그리고 탭/화면이 다시 보일 때 15초 이상 간격으로 가볍게 확인한다.
+   - 탭/화면이 다시 보일 때 15초 이상 간격으로 가볍게 확인한다.
    - note:* 요약노트는 동기화 제외 키라 원격에서 오지도, 여기서 지워지지도 않는다. */
-var UPD_EVERY = 60000;
 var UPD_MIN_GAP = 15000;
 var UPD_BACK_GAP = 15000;
 var UPD = { pending: null, key: '', dismissed: '', lastCheck: 0, checking: false, interacted: false };
@@ -1173,9 +1170,6 @@ function updInit() {
       updCheckPhone('visible');
     });
   } catch (e1) {}
-  if (typeof setInterval === 'function') {
-    try { setInterval(function () { updCheckPhone('timer'); }, UPD_EVERY); } catch (e2) {}
-  }
 }
 function updAfterBack() {
   /* goBack() 끝에서 부른다: 폰은 원격 새 기록을 확인해 바로 반영, PC 웹은 빌드 스크립트(__pcAfterBack)가 처리 */
