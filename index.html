@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261223T014826";
+window.BUILD_ID = "20261223T030648";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -642,14 +642,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261223T014826"></script>
-<script src="data-silgi.js?v=20261223T014826"></script>
-<script src="data-yegam.js?v=20261223T014826"></script>
-<script src="figs-1.js?v=20261223T014826"></script>
-<script src="figs-2.js?v=20261223T014826"></script>
-<script src="figs-3.js?v=20261223T014826"></script>
-<script src="figs-4.js?v=20261223T014826"></script>
-<script src="progress.js?v=20261223T014826"></script>
+<script src="data-filgi.js?v=20261223T030648"></script>
+<script src="data-silgi.js?v=20261223T030648"></script>
+<script src="data-yegam.js?v=20261223T030648"></script>
+<script src="figs-1.js?v=20261223T030648"></script>
+<script src="figs-2.js?v=20261223T030648"></script>
+<script src="figs-3.js?v=20261223T030648"></script>
+<script src="figs-4.js?v=20261223T030648"></script>
+<script src="progress.js?v=20261223T030648"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -910,6 +910,18 @@ function syncSkipKey(k) {
   /* note:* 요약노트 발췌는 유료 저작물이라 공개 GitHub 동기화(progress.js)에 절대 올리지 않는다 */
   return !k || k === 'ask:last' || k === SYNC_META_KEY || k.indexOf('gh:') === 0 || k.indexOf('note:') === 0;
 }
+var SYNC_RESET_KEY = 'sync:reset';
+/* 푼 문제 수: 채점 기록 키(f:/s:/ef:/es:) 중 빈 값 ''(초기화 흔적)이 아닌 키만 센다 */
+function syncSolvedCount(valuesMap) {
+  var n = 0;
+  if (!valuesMap || typeof valuesMap !== 'object') return 0;
+  for (var k in valuesMap) {
+    if (!syncHas(valuesMap, k)) continue;
+    if (!/^(f|s|ef|es):/.test(k)) continue;
+    if (String(valuesMap[k]) !== '') n++;
+  }
+  return n;
+}
 function syncStampMs(s) {
   if (!s) return -1;
   var t = Date.parse(String(s));
@@ -1003,6 +1015,53 @@ function syncReplaceKey(k) {
   if (k.indexOf('p:') === 0 || k.indexOf('b:') === 0 || k.indexOf('exp:') === 0 || k.indexOf('gexp:') === 0 || k.indexOf('mix:') === 0) return true;
   return false;
 }
+/* ---------- 업데이트 주의사항: 구형 기록 덮어쓰기 방지 + 초기화 예외 ----------
+   - 현재 푼 문제(“기기 풀이 수”)보다 업데이트하려는 파일의 풀이 수가 적으면(구형 기록) 그 업데이트를 무시한다.
+     (예: 현재 푼 문제 20개인데 업데이트하려는 파일은 10개 → 풀이 기록을 덮지 않는다. 해설 도표 연결만 병합)
+   - 초기화(sync:reset)는 어떤 규칙도 막지 않는다. 원격의 초기화 시각이 이 기기보다 새로우면 풀이 수와 무관하게
+     초기화 상태까지 그대로 적용하고(20개 → 0개), 이 기기의 초기화가 더 새로우면 그 초기화 상태를 유지한다. */
+function syncLocalResetIso() {
+  try { return LS.getItem(SYNC_RESET_KEY) || ''; } catch (e0) { return ''; }
+}
+function syncResetState(P) {
+  var rv = (P && P.values && typeof P.values === 'object') ? P.values : {};
+  var localReset = syncLocalResetIso();
+  var remoteReset = syncHas(rv, SYNC_RESET_KEY) ? String(rv[SYNC_RESET_KEY] || '') : '';
+  var remoteNewer = !!remoteReset && (!localReset || syncUpdatedNewer(remoteReset, localReset));
+  var localNewer = !!localReset && !remoteNewer && (!remoteReset || syncUpdatedNewer(localReset, remoteReset));
+  return { localReset: localReset, remoteReset: remoteReset, remoteNewer: remoteNewer, localNewer: localNewer };
+}
+/* 이 원격 스냅샷의 풀이 기록 교체를 무시해야 하는가. 반환: '' 이면 정상 적용, 아니면 무시 사유
+   ('older_count' = 원격 풀이 수가 더 적음, 'local_reset' = 이 기기의 초기화가 더 새로움) */
+function syncIgnoreReason(P) {
+  if (!P || !P.values || typeof P.values !== 'object') return '';
+  var rs = syncResetState(P);
+  if (rs.remoteNewer) return '';           /* 원격 초기화가 더 새로움: 어떤 규칙도 막지 않는다 */
+  if (rs.localNewer) return 'local_reset'; /* 이 기기 초기화가 더 새로움: 초기화 상태 유지 */
+  if (syncSolvedCount(P.values) < syncSolvedCount(localSyncValues())) return 'older_count';
+  return '';
+}
+function syncWouldIgnoreRecords(P) { return !!syncIgnoreReason(P); }
+/* 풀이 기록 교체를 무시하는 원격에서도 피클이 새로 붙인 해설 도표 연결(exp:·gexp:)만은 병합한다.
+   풀이 기록(f:/s:/ef:/es:/p:/b:/mix:)은 하나도 건드리지 않고, 마지막 반영 시각(sync:meta.updated)도 올리지 않는다. */
+function syncMergeMetaOnly(P) {
+  var rv = (P && P.values && typeof P.values === 'object') ? P.values : {};
+  var rs = (P && P.stamps && typeof P.stamps === 'object') ? P.stamps : {};
+  var changed = 0, touched = [], k, v, cur;
+  for (k in rv) if (syncHas(rv, k)) {
+    if (k.indexOf('exp:') !== 0 && k.indexOf('gexp:') !== 0) continue;
+    v = String(rv[k]);
+    cur = null;
+    try { cur = LS.getItem(k); } catch (e0) {}
+    if (cur !== v) { try { LS.setItem(k, v); } catch (e1) {} changed++; touched.push(k); }
+  }
+  if (touched.length) {
+    var meta = readSyncMeta(), i;
+    for (i = 0; i < touched.length; i++) meta.stamps[touched[i]] = rs[touched[i]] ? String(rs[touched[i]]) : syncNowIso();
+    writeSyncMeta(meta);
+  }
+  return changed;
+}
 /* 원격 progress.js 스냅샷(최종본)으로 로컬 풀이 기록을 통째로 교체한다.
    - 원격에 없는 로컬 풀이 기록 키는 지우고, 원격에 있는 키는 그 값 그대로 쓴다(빈 값 '' tombstone 포함).
    - sync:meta의 기록 키 stamp는 원격 것으로 바꾸고, 나머지 키(pref:font·ask:* 등)의 stamp는 그대로 둔다.
@@ -1030,10 +1089,18 @@ function syncReplaceRecords(P, remoteUpdated) {
   writeSyncMeta(meta);
   return changed;
 }
-/* 원격 스냅샷으로 바꾸면 풀이 기록 값이 달라지는가(값만 비교, 없는 키와 빈 값 ''은 같게 봄) */
+/* 원격 스냅샷으로 바꾸면 풀이 기록 값이 달라지는가(값만 비교, 없는 키와 빈 값 ''은 같게 봄).
+   구형 기록 덮어쓰기 방지(초기화 예외) 규칙으로 풀이 기록 교체를 무시할 원격이면,
+   새로 붙은 해설 도표 연결(exp:·gexp:)만 바뀐 것으로 본다(알림 바가 계속 뜨지 않게). */
 function syncSnapshotChanges(P) {
   if (!P || !P.values || typeof P.values !== 'object') return false;
   var lv = localSyncValues(), rv = P.values, k;
+  if (syncIgnoreReason(P)) {
+    for (k in rv) if (syncHas(rv, k) && (k.indexOf('exp:') === 0 || k.indexOf('gexp:') === 0)) {
+      if (String(syncHas(lv, k) ? lv[k] : '') !== String(rv[k])) return true;
+    }
+    return false;
+  }
   for (k in rv) if (syncHas(rv, k) && syncReplaceKey(k)) {
     if (!syncHas(lv, k)) { if (String(rv[k]) !== '') return true; }
     else if (String(lv[k]) !== String(rv[k])) return true;
@@ -1042,12 +1109,23 @@ function syncSnapshotChanges(P) {
   return false;
 }
 /* 원격 progress.js(객체)가 이 기기의 마지막 반영/올리기보다 새로우면 풀이 기록을 통째로 교체한다.
-   그보다 오래된(또는 같은) 원격은 아무것도 하지 않는다. */
+   그보다 오래된(또는 같은) 원격은 아무것도 하지 않는다.
+   - 업데이트 주의사항: 원격 풀이 수가 이 기기보다 적으면(구형 기록) 풀이 기록은 덮지 않는다(무시).
+   - 초기화 예외: 원격의 sync:reset이 더 새로우면 풀이 수와 상관없이 초기화 상태까지 그대로 적용한다. */
 function syncApplyRemote(P) {
   if (!P || typeof P !== 'object' || !P.values || typeof P.values !== 'object') return { changed: 0, conflicts: 0, applied: false };
   var remoteUpdated = String(P.updated || '');
   if (!syncUpdatedNewer(remoteUpdated, syncAppliedUpdated())) return { changed: 0, conflicts: 0, applied: false };
-  var changed = syncReplaceRecords(P, remoteUpdated);
+  var ignoredReason = syncIgnoreReason(P);
+  var applied = !ignoredReason, changed = 0;
+  if (ignoredReason) {
+    /* 풀이 기록(f:/s:/ef:/es:/p:/b:/mix:)은 하나도 덮지 않고 해설 도표 연결(exp:·gexp:)만 병합 */
+    changed = syncMergeMetaOnly(P);
+  } else {
+    var rst = syncResetState(P);
+    if (rst.remoteNewer) { try { LS.setItem(SYNC_RESET_KEY, rst.remoteReset); } catch (e1) {} }
+    changed = syncReplaceRecords(P, remoteUpdated);
+  }
   if (changed) {
     var curRef0 = (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
     var prevExp = curRef0 ? (EXPLAINS[curRef0] || '') : '';
@@ -1064,7 +1142,7 @@ function syncApplyRemote(P) {
       }
     } else { render(); }
   }
-  return { changed: changed, conflicts: 0, applied: true };
+  return { changed: changed, conflicts: 0, applied: applied, ignoredReason: ignoredReason };
 }
 function parseProgressText(txt) {
   var m = String(txt || '').match(/window\.REMOTE_PROGRESS\s*=\s*(\{[\s\S]*\})\s*;?\s*$/);
@@ -1160,7 +1238,7 @@ function resetExplainCount() {
   for (var r in EXPLAINS) if (Object.prototype.hasOwnProperty.call(EXPLAINS, r) && EXPLAINS[r]) n++;
   return n;
 }
-function resetStampNow(meta, keys) {
+function resetStampNow(meta, keys, extraIso) {
   /* 지운 키의 옛 stamp보다 반드시 더 새로운 시각을 쓴다(기기 시계가 조금 어긋나도 초기화가 이기게) */
   var ms = Date.parse(syncNowIso());
   if (isNaN(ms)) ms = 0;
@@ -1169,17 +1247,24 @@ function resetStampNow(meta, keys) {
     var t = syncStampMs(st[keys[i]]);
     if (t >= ms) ms = t + 1000;
   }
+  var te = syncStampMs(extraIso);
+  if (te >= ms) ms = te + 1000;
   try { return new Date(ms).toISOString(); } catch (e) { return syncNowIso(); }
 }
 function resetProblemRecords() {
   var keys = resetProblemKeys();
   var meta = readSyncMeta();
-  var stamp = resetStampNow(meta, keys);
+  var oldReset = '';
+  try { oldReset = LS.getItem(SYNC_RESET_KEY) || ''; } catch (e0) {}
+  var stamp = resetStampNow(meta, keys, oldReset);
   for (var i = 0; i < keys.length; i++) {
     try { LS.setItem(keys[i], ''); } catch (e) {}
     meta.stamps[keys[i]] = stamp;
   }
   if (keys.length) writeSyncMeta(meta);
+  /* 초기화 시각(sync:reset): 이 스냅샷을 받은 다른 기기는 풀이 수 규칙과 상관없이 초기화 상태를 그대로 적용한다.
+     초기화 버튼을 누르면 어떤 규칙도 막지 않는다 — 기록은 즉시 0으로 비우고 sync:reset을 지금(이전 값보다 크게) 남긴다. */
+  try { LS.setItem(SYNC_RESET_KEY, stamp); } catch (e1) {}
   /* 화면·세션의 풀이 진행 상태도 비운다 */
   S.drafts = {};
   S.picked = null;
@@ -2631,7 +2716,9 @@ function ghBuildSnapshot(local, remotes) {
   /* 최종본 스냅샷: 이 브라우저의 풀이 기록을 그대로 쓴다(원격 풀이 기록과 합치지 않는다).
      - ask:web 대기열은 부르기 전에 askWebPreMergeAll로, ask:gemini 대기열은 askGemPreMergeAll로
        합집합을 맞춰 둔 local.values의 값을 쓴다.
-     - 이 브라우저에 없는 ask:* 키는 가장 최근 원격 스냅샷에서 이어받는다. */
+     - 이 브라우저에 없는 ask:* 키는 가장 최근 원격 스냅샷에서 이어받는다.
+     - 초기화 시각(sync:reset)은 이 브라우저 값이 없거나 더 오래됐으면 가장 최근 원격 값을 이어받는다
+       (Pickle이 도표를 붙여 올려도 초기화 표시가 빈 값으로 덮여 사라지지 않게). */
   var vals = {}, sts = {}, k;
   var lv = (local && local.values) || {}, ls = (local && local.stamps) || {};
   for (k in lv) if (syncHas(lv, k) && !syncSkipKey(k)) {
@@ -2648,6 +2735,16 @@ function ghBuildSnapshot(local, remotes) {
       if (rs[k]) sts[k] = String(rs[k]);
     }
   }
+  var bestReset = vals['sync:reset'] ? String(vals['sync:reset']) : '';
+  for (var j2 = 0; j2 < order.length; j2++) {
+    var rr2 = order[j2] || {};
+    var rrRes = (rr2.values && rr2.values['sync:reset']) ? String(rr2.values['sync:reset']) : '';
+    if (rrRes && (!bestReset || syncUpdatedNewer(rrRes, bestReset))) {
+      bestReset = rrRes;
+      if (rr2.stamps && rr2.stamps['sync:reset']) sts['sync:reset'] = String(rr2.stamps['sync:reset']);
+    }
+  }
+  if (bestReset) vals['sync:reset'] = bestReset;
   return { values: sortStrMap(vals), stamps: sortStrMap(sts) };
 }
 /* 'GitHub에 올리기'와, 문제 화면의 '피클에게 이 문제 설명 듣기'가 누르는 즉시 부르는 자동 올리기가
