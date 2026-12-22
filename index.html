@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261223T011520";
+window.BUILD_ID = "20261223T014826";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -585,6 +585,21 @@ pre.code { margin: 12px 0 0; padding: 14px; border-radius: 12px; background: var
 .askwebmsg { text-align: center; }
 .askwebmsg.err { color: var(--red); font-weight: 700; }
 #askhold { display: none; }
+/* PC: 제미나이에게 질문하기 — '피클에게 이 문제 설명 듣기'와 구별되는 보조(테두리) 버튼·인라인 질문 상자 */
+.askgembtn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 0 18px; border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); font-size: .95rem; font-weight: 800; text-align: center; cursor: pointer; transition: transform .12s ease-out; }
+.askgembtn:active { transform: scale(.97); }
+.askgempending { text-align: center; font-weight: 800; color: var(--amber); }
+.askgembox { margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.askgemq { display: block; width: 100%; min-height: 84px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--fill); color: var(--text); font: inherit; font-size: .95rem; line-height: 1.5; resize: vertical; -webkit-appearance: none; appearance: none; }
+.askgemq::placeholder { color: var(--faint); }
+.askgemq:focus { outline: none; border-color: var(--key); }
+.askgemrow { display: flex; gap: 8px; margin-top: 8px; }
+.askgemsend { flex: 1; min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--key); color: var(--on-key); font-size: .92rem; font-weight: 800; cursor: pointer; transition: transform .12s ease-out; }
+.askgemsend:active { transform: scale(.97); }
+.askgemcancel { flex: none; min-height: 48px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--fill); color: var(--text); font-size: .92rem; font-weight: 700; cursor: pointer; transition: transform .12s ease-out; }
+.askgemcancel:active { transform: scale(.97); }
+.askgemmsg { text-align: center; font-weight: 700; color: var(--text); }
+.askgemmsg.err { color: var(--red); }
 
 /* ---------- silgi content ---------- */
 .silgi > p { margin: 0 0 12px; font-size: 1rem; line-height: 1.6; }
@@ -627,14 +642,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261223T011520"></script>
-<script src="data-silgi.js?v=20261223T011520"></script>
-<script src="data-yegam.js?v=20261223T011520"></script>
-<script src="figs-1.js?v=20261223T011520"></script>
-<script src="figs-2.js?v=20261223T011520"></script>
-<script src="figs-3.js?v=20261223T011520"></script>
-<script src="figs-4.js?v=20261223T011520"></script>
-<script src="progress.js?v=20261223T011520"></script>
+<script src="data-filgi.js?v=20261223T014826"></script>
+<script src="data-silgi.js?v=20261223T014826"></script>
+<script src="data-yegam.js?v=20261223T014826"></script>
+<script src="figs-1.js?v=20261223T014826"></script>
+<script src="figs-2.js?v=20261223T014826"></script>
+<script src="figs-3.js?v=20261223T014826"></script>
+<script src="figs-4.js?v=20261223T014826"></script>
+<script src="progress.js?v=20261223T014826"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -708,7 +723,8 @@ var S = {
   screen: 'home', exam: null, mode: 'topic', ctx: null, list: [], idx: 0,
   revealed: false, picked: null, font: 'm', query: '', searchMsg: '',
   searchResults: null, searchTruncated: false, menuScroll: 0, listScroll: 0,
-  drafts: {}, ghMsg: '', ghErr: false, ghBusy: false, resetAsk: false, resetMsg: ''
+  drafts: {}, ghMsg: '', ghErr: false, ghBusy: false, resetAsk: false, resetMsg: '',
+  askGemOpen: false, askGemOpenRef: '', askGemText: '', askGemMsg: '', askGemErr: false, askGemMsgRef: ''
 };
 
 /* ---------- helpers ---------- */
@@ -2064,6 +2080,20 @@ function viewQuestion() {
   var boxHidden = S.revealed ? '' : ' hidden';
   var expl = explanationOf(it);
   var askMount = '<div id="askmount" hidden></div>';
+  var agOpen = !!(S.askGemOpen && S.askGemOpenRef === ref);
+  var agMsg = (S.askGemMsg && S.askGemMsgRef === ref) ? S.askGemMsg : '';
+  var agErr = !!(agMsg && S.askGemErr);
+  var askGemHtml = '<div id="askgemhold" class="askgemhold">' +
+    '<button type="button" id="askgembtn" class="askgembtn" data-act="askgemini">제미나이에게 질문하기</button>' +
+    '<p id="askgempending" class="note askgempending" role="status"' + (askGemHasPending(ref) ? '' : ' hidden') + '>질문 대기 중</p>' +
+    '<div id="askgembox" class="askgembox"' + (agOpen ? '' : ' hidden') + '>' +
+    '<textarea id="askgemq" class="askgemq" rows="3" placeholder="궁금한 점이나 모르는 단어를 적어 주세요 (비워 두면 이 문제 핵심 개념을 쉽게 물어봐요)" aria-label="제미나이에게 물어볼 질문" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' + esc(agOpen ? (S.askGemText || '') : '') + '</textarea>' +
+    '<div class="askgemrow">' +
+    '<button type="button" id="askgemsend" class="askgemsend" data-act="askgeminisubmit">질문 요청 올리기</button>' +
+    '<button type="button" id="askgemcancel" class="askgemcancel" data-act="askgeminicancel">취소</button>' +
+    '</div></div>' +
+    '<p id="askgemmsg" class="note askgemmsg' + (agErr ? ' err' : '') + '" role="status"' + (agMsg ? '' : ' hidden') + '>' + esc(agMsg) + '</p>' +
+    '</div>';
   if (it.exam === 'f') {
     var fExplHtml = expl ? '<div id="explbox" class="explbox' + (g === 'x' ? ' bad' : '') + '"' + boxHidden + '><div class="ab-label expl-label" id="expllabel">해설</div><div class="ab-expl' + (it.yg ? ' rich' : '') + '" id="explexpl">' + (it.yg ? renderRichText(expl) : esc(expl)) + '</div></div>' : '';
     if (it.kind === 'figure') {
@@ -2082,6 +2112,7 @@ function viewQuestion() {
         '<div id="answerbox" class="answerbox ok"' + boxHidden + '><span class="ab-label">정답</span><span class="ab-big">' + esc(it.answer) + '</span></div>' +
         fExplHtml +
         askMount +
+        askGemHtml +
         '</div>';
     } else {
       html += '<section class="qcard">';
@@ -2101,6 +2132,7 @@ function viewQuestion() {
         '<div id="answerbox" class="answerbox ok"' + boxHidden + '><span class="ab-label">정답</span><span class="ab-big">' + esc(it.answer) + '</span></div>' +
         fExplHtml +
         askMount +
+        askGemHtml +
         '</div>';
     }
   } else {
@@ -2119,7 +2151,7 @@ function viewQuestion() {
       '<div id="answerbox" class="' + abClass + '"' + boxHidden + '>' +
       '<div class="ab-label">모범답안</div><div class="ab-model">' + esc(it.model) + '</div>' +
       (expl ? '<div class="ab-label expl-label" id="expllabel">해설</div><div class="ab-expl' + (it.yg ? ' rich' : '') + '" id="explexpl">' + (it.yg ? renderRichText(expl) : esc(expl)) + '</div>' : '') +
-      '</div>' + askMount + '</div>';
+      '</div>' + askMount + askGemHtml + '</div>';
   }
 
   html += '<section class="grading only-book">' +
@@ -2213,6 +2245,8 @@ function openQuestion(idx) {
   var ref = S.list[idx];
   S.picked = pickOf(ref);
   S.revealed = !!GRADES[ref];
+  S.askGemOpen = false; S.askGemOpenRef = ''; S.askGemText = '';
+  S.askGemMsg = ''; S.askGemErr = false; S.askGemMsgRef = '';
   try { SS.setItem('last', JSON.stringify({ ref: ref, ctx: S.ctx })); } catch (e) {}
   render();
   window.scrollTo(0, 0);
@@ -2332,6 +2366,162 @@ function saveAsk() {
   if (it && it.exam === 's') payload.answer = S.drafts[ref] || '';
   try { LS.setItem('ask:last', JSON.stringify(payload)); } catch (e) {}
 }
+/* ---------- PC: '제미나이에게 질문하기' 요청 대기열(ask:gemini) ----------
+   값 형식(문자열 하나):
+   {"pending":[{"id":"g...","ref":"f:2024-1:1","q":"","picked":"①","at":"2026-12-23T10:00:00+09:00"}],"handled":[]}
+   - pending: 피클이 제미나이에 대신 물어봐 줄 요청. 같은 문제라도 질문마다 id가 달라 각각 쌓인다.
+   - handled: 피클이 답변을 보낸 요청(피클이 id를 handled로 옮긴다). handled가 pending보다 새로우면(>=) handled가 이긴다. */
+var ASK_GEMINI_KEY = 'ask:gemini';
+var ASK_GEM_MSG_SAVED = "질문을 저장했어요 · 홈에서 'GitHub에 올리기'를 눌러 주세요.";
+function askGemNowIso() {
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  var k = new Date(Date.now() + 9 * 3600 * 1000);
+  return k.getUTCFullYear() + '-' + p2(k.getUTCMonth() + 1) + '-' + p2(k.getUTCDate()) +
+    'T' + p2(k.getUTCHours()) + ':' + p2(k.getUTCMinutes()) + ':' + p2(k.getUTCSeconds()) + '+09:00';
+}
+function askGemNewId() {
+  var rnd = '';
+  try { rnd = Math.random().toString(36).slice(2, 8); } catch (e) { rnd = 'x'; }
+  return 'g' + Date.now().toString(36) + rnd;
+}
+function askGemEntry(e) {
+  if (!e || typeof e !== 'object') return null;
+  var id = (e.id == null) ? '' : String(e.id);
+  if (!id) return null;
+  var o = { id: id, ref: (e.ref == null ? '' : String(e.ref)), q: (e.q == null ? '' : String(e.q)), at: (e.at == null ? '' : String(e.at)) };
+  if (e.picked != null && String(e.picked) !== '') o.picked = String(e.picked);
+  return o;
+}
+function askGemParse(v) {
+  var o = null;
+  try { o = (typeof v === 'string') ? JSON.parse(v) : v; } catch (e) { o = null; }
+  if (!o || typeof o !== 'object') o = {};
+  var out = { pending: [], handled: [] }, i, e;
+  var pa = Array.isArray(o.pending) ? o.pending : [];
+  var ha = Array.isArray(o.handled) ? o.handled : [];
+  for (i = 0; i < pa.length; i++) { e = askGemEntry(pa[i]); if (e) out.pending.push(e); }
+  for (i = 0; i < ha.length; i++) { e = askGemEntry(ha[i]); if (e) out.handled.push(e); }
+  return out;
+}
+function askGemCmp(a, b) {
+  var ta = syncStampMs(a.at), tb = syncStampMs(b.at);
+  if (ta !== tb) return ta < tb ? -1 : 1;
+  return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+}
+function askGemFormat(q) {
+  var p = [], h = [], i, e;
+  function out(x) { var o = { id: x.id, ref: x.ref || '', q: x.q || '' }; if (x.picked) o.picked = x.picked; o.at = x.at || ''; return o; }
+  for (i = 0; i < q.pending.length; i++) { e = q.pending[i]; p.push(out(e)); }
+  for (i = 0; i < q.handled.length; i++) { e = q.handled[i]; h.push(out(e)); }
+  return JSON.stringify({ pending: p, handled: h });
+}
+function askGemUnion(a, b) {
+  var x = (typeof a === 'string' || a == null) ? askGemParse(a) : a;
+  var y = (typeof b === 'string' || b == null) ? askGemParse(b) : b;
+  var pend = {}, hand = {}, out = { pending: [], handled: [] }, i, e, cur, id, z;
+  for (z = 0; z < 2; z++) {
+    var q = z === 0 ? x : y;
+    for (i = 0; i < q.pending.length; i++) {
+      e = q.pending[i]; cur = pend[e.id];
+      if (!cur || askGemCmp(e, cur) > 0) pend[e.id] = askGemEntry(e);
+    }
+    for (i = 0; i < q.handled.length; i++) {
+      e = q.handled[i]; cur = hand[e.id];
+      if (!cur || askGemCmp(e, cur) > 0) hand[e.id] = askGemEntry(e);
+    }
+  }
+  function handledWins(pe, he) {
+    return !!(he && syncStampMs(he.at) >= 0 && syncStampMs(he.at) >= syncStampMs(pe.at));
+  }
+  for (id in pend) if (syncHas(pend, id)) {
+    if (handledWins(pend[id], hand[id])) continue;
+    out.pending.push(pend[id]);
+  }
+  for (id in hand) if (syncHas(hand, id)) {
+    if (pend[id] && !handledWins(pend[id], hand[id])) continue;
+    out.handled.push(hand[id]);
+  }
+  out.pending.sort(askGemCmp); out.handled.sort(askGemCmp);
+  return askGemFormat(out);
+}
+function askGemLoad() {
+  var v = null;
+  try { v = LS.getItem(ASK_GEMINI_KEY); } catch (e) {}
+  return askGemParse(v);
+}
+function askGemStore(q) {
+  var str = askGemFormat(q);
+  try { LS.setItem(ASK_GEMINI_KEY, str); } catch (e) {}
+  return str;
+}
+function askGemHasPending(ref) {
+  var q = askGemLoad(), i;
+  for (i = 0; i < q.pending.length; i++) if (q.pending[i].ref === ref) return true;
+  return false;
+}
+function askGemCurRef() {
+  return (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
+}
+function askGemPickedMark(ref) {
+  var it = ITEMS[ref];
+  if (!it || it.exam !== 'f') return '';
+  var p = (typeof S.picked === 'number') ? S.picked : ((PICKS[ref] != null) ? PICKS[ref] : null);
+  if (p == null || p < 0 || p > 4) return '';
+  return '①②③④⑤'[p] || '';
+}
+function askGemSetMsg(ref, text, err) {
+  S.askGemMsgRef = ref || '';
+  S.askGemMsg = text || '';
+  S.askGemErr = !!err;
+  askGemSyncUi();
+}
+function askGemSyncUi() {
+  var ref = askGemCurRef();
+  if (!ref || !document.getElementById('askgemhold')) return;
+  var box = document.getElementById('askgembox');
+  if (box) box.hidden = !(S.askGemOpen && S.askGemOpenRef === ref);
+  var pend = document.getElementById('askgempending');
+  if (pend) pend.hidden = !askGemHasPending(ref);
+  var msg = document.getElementById('askgemmsg');
+  var show = !!(S.askGemMsg && S.askGemMsgRef === ref);
+  if (msg) {
+    msg.textContent = show ? S.askGemMsg : '';
+    msg.hidden = !show;
+    msg.className = 'note askgemmsg' + (show && S.askGemErr ? ' err' : '');
+  }
+}
+function askGemOpenBox() {
+  var ref = askGemCurRef();
+  if (!ref) return;
+  S.askGemOpen = true; S.askGemOpenRef = ref;
+  S.askGemMsg = ''; S.askGemErr = false; S.askGemMsgRef = '';
+  askGemSyncUi();
+  var ta = document.getElementById('askgemq');
+  if (ta && ta.focus) { try { ta.focus(); } catch (e) {} }
+}
+function askGemCancelBox() {
+  S.askGemOpen = false; S.askGemOpenRef = ''; S.askGemText = '';
+  askGemSyncUi();
+}
+function askGemSubmit() {
+  var ref = askGemCurRef();
+  if (!ref) return;
+  var ta = document.getElementById('askgemq');
+  var qText = ta ? String(ta.value || '') : String(S.askGemText || '');
+  qText = qText.replace(/^\s+|\s+$/g, '');
+  var entry = { id: askGemNewId(), ref: ref, q: qText, at: askGemNowIso() };
+  var pk = askGemPickedMark(ref);
+  if (pk) entry.picked = pk;
+  var q = askGemLoad();
+  q.pending.push(entry);
+  askGemStore(q);
+  try { stampSyncKey(ASK_GEMINI_KEY, syncNowIso()); } catch (e) {}
+  S.askGemOpen = false; S.askGemOpenRef = ''; S.askGemText = '';
+  S.askGemMsgRef = ref; S.askGemMsg = ASK_GEM_MSG_SAVED; S.askGemErr = false;
+  askGemSyncUi();
+  /* PC 웹 빌드(build_pages.py)에서는 토큰이 연결돼 있으면 곧바로 GitHub에 올린다. */
+  if (typeof window.webGemUpload === 'function') { try { window.webGemUpload(entry.id, ref); } catch (e2) {} }
+}
 /* ---------- PC 웹: GitHub 연결·올리기 ---------- */
 var GH_API = 'https://api.github.com/repos/' + SYNC_REPO + '/contents/progress.js';
 var GH_BRANCHES = ['main', 'gh-pages'];
@@ -2439,7 +2629,8 @@ function ghPutBranch(tk, branch, sha, body, message) {
 }
 function ghBuildSnapshot(local, remotes) {
   /* 최종본 스냅샷: 이 브라우저의 풀이 기록을 그대로 쓴다(원격 풀이 기록과 합치지 않는다).
-     - ask:web 대기열은 부르기 전에 askWebPreMergeAll로 합집합을 맞춰 둔 local.values['ask:web']을 쓴다.
+     - ask:web 대기열은 부르기 전에 askWebPreMergeAll로, ask:gemini 대기열은 askGemPreMergeAll로
+       합집합을 맞춰 둔 local.values의 값을 쓴다.
      - 이 브라우저에 없는 ask:* 키는 가장 최근 원격 스냅샷에서 이어받는다. */
   var vals = {}, sts = {}, k;
   var lv = (local && local.values) || {}, ls = (local && local.stamps) || {};
@@ -2452,7 +2643,7 @@ function ghBuildSnapshot(local, remotes) {
   });
   for (var i = 0; i < order.length; i++) {
     var rv = (order[i] && order[i].values) || {}, rs = (order[i] && order[i].stamps) || {};
-    for (k in rv) if (syncHas(rv, k) && k.indexOf('ask:') === 0 && k !== ASK_WEB_KEY && !syncSkipKey(k) && !syncHas(vals, k)) {
+    for (k in rv) if (syncHas(rv, k) && k.indexOf('ask:') === 0 && k !== ASK_WEB_KEY && k !== ASK_GEMINI_KEY && !syncSkipKey(k) && !syncHas(vals, k)) {
       vals[k] = String(rv[k]);
       if (rs[k]) sts[k] = String(rs[k]);
     }
@@ -2522,6 +2713,7 @@ function ghUpload(opts) {
         }
       }
       askWebPreMergeAll(remotes, localNow);
+      askGemPreMergeAll(remotes, localNow);
       var snap = ghBuildSnapshot(localNow, remotes);
       var newUpdated = syncNextUpdated([fetched['main'].updated, fetched['gh-pages'].updated]);
       var body = formatProgressJs({ updated: newUpdated, values: snap.values, stamps: snap.stamps });
@@ -2561,7 +2753,7 @@ function ghUpload(opts) {
       /* 방금 올린 스냅샷이 최종본: 이 브라우저의 마지막 반영/올린 시각으로 남긴다 */
       try { syncMarkApplied(res.updated || ''); } catch (e3) {}
       try { if (typeof window.__pcAfterUpload === 'function') window.__pcAfterUpload(res.updated || ''); } catch (e8) {}
-      /* ask:web 대기열 합집합이 로컬과 달랐으면 로컬에도 저장한다 */
+      /* ask:web·ask:gemini 대기열 합집합이 로컬과 달랐으면 로컬에도 저장한다 */
       try {
         if (snapNow.values && syncHas(snapNow.values, ASK_WEB_KEY)) {
           var uAsk = String(snapNow.values[ASK_WEB_KEY]);
@@ -2571,6 +2763,17 @@ function ghUpload(opts) {
             var mm = readSyncMeta();
             mm.stamps[ASK_WEB_KEY] = (snapNow.stamps && snapNow.stamps[ASK_WEB_KEY]) || syncNowIso();
             writeSyncMeta(mm);
+          }
+        }
+        if (snapNow.values && syncHas(snapNow.values, ASK_GEMINI_KEY)) {
+          var uGem = String(snapNow.values[ASK_GEMINI_KEY]);
+          var curGem = null; try { curGem = LS.getItem(ASK_GEMINI_KEY); } catch (e9b) {}
+          if (curGem !== uGem) {
+            LS.setItem(ASK_GEMINI_KEY, uGem);
+            var mmg = readSyncMeta();
+            if (!mmg.stamps) mmg.stamps = {};
+            mmg.stamps[ASK_GEMINI_KEY] = (snapNow.stamps && snapNow.stamps[ASK_GEMINI_KEY]) || syncNowIso();
+            writeSyncMeta(mmg);
           }
         }
       } catch (e10) {}
@@ -2612,6 +2815,10 @@ function ghUpload(opts) {
 function ghIdleCheck() {
   if (S.ghBusy || askWebAutoBusy) return;
   if (askWebRetryPending) { askWebRetryPending = false; webAskAutoUpload(askWebCurRef()); }
+  if (askGemRetryPending && !askGemAutoBusy) {
+    askGemRetryPending = false;
+    webGemUpload(askGemUploadId, askGemUploadRef);
+  }
 }
 function ghB64Encode(text) {
   var bytes = new TextEncoder().encode(String(text));
@@ -2632,6 +2839,7 @@ function ghB64Decode(b64) {
    값 형식(문자열 하나): {"pending":[{"ref":"f:2025-2:4","at":"2026-12-22T04:10:00+09:00"}],"handled":[]}
    - pending: 아직 피클이 설명 도표를 만들지 않은 요청(대기열). 같은 문제를 다시 누르면 추가하지 않고 at만 새로 고침. */
 var ASK_WEB_KEY = 'ask:web';
+var ASK_GEMINI_KEY = 'ask:gemini';
 var ASK_WEB_MSG_SENDING = '요청 담김 · GitHub에 올리는 중…';
 var ASK_WEB_MSG_IDLE = '요청 담김 · 안 올라갔으면 홈의 ‘GitHub에 올리기’를 누르면 다시 올라가요';
 var ASK_WEB_MSG_DONE_TAIL = ' · 피클이 5분 안에 확인합니다 · ';
@@ -2778,6 +2986,31 @@ function askWebPreMergeAll(remotes, local) {
     objs[i].stamps[ASK_WEB_KEY] = st;
   }
 }
+/* 여러 원격(main·gh-pages)과 로컬의 ask:gemini를 모두 합집합 문자열 하나로 맞춘다(요청 id 기준, handled 우선). */
+function askGemPreMergeAll(remotes, local) {
+  var objs = [local].concat(remotes), i, any = false, raws = [], v;
+  for (i = 0; i < objs.length; i++) {
+    v = (objs[i] && objs[i].values) ? objs[i].values[ASK_GEMINI_KEY] : null;
+    if (v != null) any = true;
+    raws.push(v == null ? '' : String(v));
+  }
+  if (!any) return;
+  var u = raws[0];
+  for (i = 1; i < raws.length; i++) u = askGemUnion(u, raws[i]);
+  var changed = false, st = '';
+  for (i = 0; i < raws.length; i++) {
+    if (raws[i] !== u) changed = true;
+    var s = (objs[i].stamps || {})[ASK_GEMINI_KEY] || '';
+    if (syncStampMs(s) > syncStampMs(st)) st = s;
+  }
+  if (changed || syncStampMs(st) < 0) st = syncNowIso();
+  for (i = 0; i < objs.length; i++) {
+    if (!objs[i].values) objs[i].values = {};
+    if (!objs[i].stamps) objs[i].stamps = {};
+    objs[i].values[ASK_GEMINI_KEY] = u;
+    objs[i].stamps[ASK_GEMINI_KEY] = st;
+  }
+}
 function askWebPendingMap() {
   var q = askWebLoad(), out = {}, i;
   for (i = 0; i < q.pending.length; i++) out[q.pending[i].ref] = q.pending[i].at;
@@ -2865,6 +3098,48 @@ function webAskSyncUi() {
   if (p.textContent !== text) p.textContent = text;
   if (p.parentNode !== m || m.lastChild !== p) m.appendChild(p);
 }
+/* ---------- PC 웹: '제미나이에게 질문하기' → ask:gemini 대기열 자동 올리기 ----------
+   토큰이 연결돼 있으면 저장하자마자 ghUpload({quiet:true})로 올리고, 결과를 버튼 아래 문구로 알린다.
+   (시험지 문제 화면의 인라인 질문 상자·로컬 저장은 index.html의 askGemSubmit가 먼저 한다) */
+var ASK_GEM_MSG_UPLOADING = '질문 요청을 올리는 중…';
+var ASK_GEM_MSG_OK = '질문 요청을 올렸어요! 피클이 제미나이에 대신 물어보고 채팅으로 답변 보내드릴게요.';
+var ASK_GEM_MSG_NO_TOKEN = "질문을 저장했어요 · 홈에서 'GitHub에 올리기'를 눌러 주세요.";
+var ASK_GEM_MSG_FAIL_TAIL = ' · 요청은 이 브라우저에 남아 있어요. 홈의 ‘GitHub에 올리기’를 누르면 다시 올라가요';
+var askGemAutoBusy = false;
+var askGemRetryPending = false;
+var askGemUploadId = '';
+var askGemUploadRef = '';
+function askGemSetUi(ref, text, err) {
+  if (typeof askGemSetMsg === 'function') { try { askGemSetMsg(ref, text, err); } catch (e0) {} }
+}
+function webGemUpload(id, ref) {
+  if (typeof ghToken !== 'function') return;
+  if (!ghToken()) { askGemSetUi(ref, ASK_GEM_MSG_NO_TOKEN, false); return; }
+  if (askGemAutoBusy || askWebAutoBusy || S.ghBusy) {
+    askGemRetryPending = true; askGemUploadId = id || ''; askGemUploadRef = ref || '';
+    askGemSetUi(ref, ASK_GEM_MSG_UPLOADING, false);
+    return;
+  }
+  askGemAutoBusy = true; askGemRetryPending = false;
+  askGemUploadId = id || ''; askGemUploadRef = ref || '';
+  askGemSetUi(ref, ASK_GEM_MSG_UPLOADING, false);
+  ghUpload({ quiet: true, done: function (res) {
+    askGemAutoBusy = false;
+    var cur = askGemUploadRef;
+    if (res && res.ok) {
+      askGemSetUi(cur, ASK_GEM_MSG_OK, false);
+    } else {
+      var why = (res && (res.partial || res.reason)) ? (res.partial || res.reason) : ghErrText(0);
+      askGemSetUi(cur, '질문 요청을 올리지 못했어요 — ' + why + ASK_GEM_MSG_FAIL_TAIL, true);
+    }
+    if (askGemRetryPending) {
+      var rid = askGemUploadId, rref = askGemUploadRef;
+      askGemRetryPending = false;
+      if (rid && rid !== id) webGemUpload(rid, rref);
+    }
+  }});
+}
+window.webGemUpload = webGemUpload;
 /* 기존 함수(syncApplyRemote·render·applyGrades)는 그대로 두고, 받은 뒤 ask:web 대기열만 합집합으로 맞춘다.
    ask:* 키는 스냅샷 통째 교체 대상이 아니라서 baseApplyRemote는 건드리지 않는다. */
 (function () {
@@ -2885,6 +3160,21 @@ function webAskSyncUi() {
             if (!mm.stamps) mm.stamps = {};
             mm.stamps[ASK_WEB_KEY] = syncNowIso();
             writeSyncMeta(mm);
+          }
+        }
+        var localRawG = null;
+        try { localRawG = LS.getItem(ASK_GEMINI_KEY); } catch (e0b) {}
+        var remoteRawG = P.values[ASK_GEMINI_KEY];
+        if (localRawG != null || remoteRawG != null) {
+          var ug = askGemUnion(remoteRawG, localRawG);
+          var lOldG = localRawG == null ? '' : String(localRawG);
+          if (ug !== lOldG) {
+            try { LS.setItem(ASK_GEMINI_KEY, ug); } catch (e3b) {}
+            var mmg = readSyncMeta();
+            if (!mmg.stamps) mmg.stamps = {};
+            mmg.stamps[ASK_GEMINI_KEY] = syncNowIso();
+            writeSyncMeta(mmg);
+            try { if (typeof askGemSyncUi === 'function') askGemSyncUi(); } catch (e3c) {}
           }
         }
       }
@@ -3089,6 +3379,7 @@ function applyGrades() {
   }
   var bk = document.getElementById('bookbtn');
   vSetBook(bk, !!BOOKS[ref]);
+  try { askGemSyncUi(); } catch (eag) {}
 }
 function vSetBook(bk, on) {
   if (!bk) return;
@@ -3269,6 +3560,12 @@ function onClick(e) {
     ghDisconnect();
   } else if (act === 'ghupload') {
     ghUpload();
+  } else if (act === 'askgemini') {
+    askGemOpenBox();
+  } else if (act === 'askgeminisubmit') {
+    askGemSubmit();
+  } else if (act === 'askgeminicancel') {
+    askGemCancelBox();
   } else if (act === 'figzoom') {
     toggleFigZoom(el);
   } else if (act === 'font') {
@@ -3293,6 +3590,8 @@ function onInput(e) {
   if (e.target && e.target.id === 'silgianswer') {
     var ref = S.list[S.idx];
     if (ref) S.drafts[ref] = e.target.value;
+  } else if (e.target && e.target.id === 'askgemq') {
+    S.askGemText = String(e.target.value || '');
   }
 }
 function bindEvents() {
