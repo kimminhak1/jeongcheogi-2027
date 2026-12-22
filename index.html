@@ -7,9 +7,12 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261222T185545";
+window.BUILD_ID = "20261222T201953";
 (function () {
-  /* PC 빌드 전용: version.json을 캐시 없이 받아 원격 build가 다르면 ?v=<원격 build>로 한 번만 새로 연다.
+  /* PC 빌드 전용: version.json을 캐시 없이 받아 원격 build가 다르면
+     - 처음 열 때(1.5초 안·home·무입력·스크롤 없음·초안 없음): 기존처럼 ?v=<원격 build>로 한 번 자동으로 새로 연다.
+     - 문제를 풀거나 목록·메뉴를 보고 있을 때: 강제로 새로 고치지 않고 위쪽에 얇은 알림 바('지금 반영' / '나중에')만 띄운다.
+     - 뒤로가기(goBack) 때: 업데이트가 있으면 미채점 초안이 없을 때 ?v= 주소로 자동으로 새로 연다.
      (build_pages.py가 심음. 폰 미니앱 원본에는 없음) */
   var started = Date.now();
   var selfBuild = window.BUILD_ID;
@@ -23,38 +26,131 @@ window.BUILD_ID = "20261222T185545";
   }
   var ss = null;
   try { ss = window.sessionStorage; } catch (e0) {}
-  function check() {
-    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-      return (r && r.ok) ? r.json() : null;
-    }).then(function (v) {
-      var remote = (v && typeof v.build === 'string') ? v.build.replace(/^\s+|\s+$/g, '') : '';
-      if (!remote) return;
-      if (remote === selfBuild) {
-        try { if (ss) ss.removeItem(KEY); } catch (e1) {}
-        return;
-      }
-      /* 로드 후 1.5초가 지났거나 사용자가 이미 화면을 만졌으면 자동 새로고침하지 않는다 */
-      if (Date.now() - started > 1500) return;
-      if (interacted || (window.scrollY || 0) > 0) return;
-      var ae = document.activeElement;
-      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
-      try {
-        if (typeof S !== 'undefined' && S) {
-          if (S.screen !== 'home') return;
-          if (S.drafts && Object.keys(S.drafts).length) return;
-        }
-      } catch (e2) {}
-      try {
-        if (!ss) return;
-        if (ss.getItem(KEY) === remote) return;
-        ss.setItem(KEY, remote);
-      } catch (e3) { return; }
-      location.replace(location.pathname + '?v=' + encodeURIComponent(remote) + location.hash);
-    }).catch(function () {});
+
+  var CHECK_GAP = 15000;    /* 주기·탭 복귀 확인 사이 최소 간격 */
+  var CHECK_EVERY = 60000;  /* 주기 확인 간격 */
+  var BACK_GAP = 15000;     /* 뒤로가기 때 다시 확인할 최소 간격 */
+  var lastCheck = 0, checking = false, pending = '', dismissed = '';
+
+  function reloadUrl(remote) {
+    return location.pathname + '?v=' + encodeURIComponent(remote) + location.hash;
   }
+  function reloadTo(remote) {
+    /* 같은 원격 build로 두 번 튀지 않게 sessionStorage에 시도를 남긴다 */
+    try {
+      if (!ss) return false;
+      if (ss.getItem(KEY) === remote) return false;
+      ss.setItem(KEY, remote);
+    } catch (e3) { return false; }
+    location.replace(reloadUrl(remote));
+    return true;
+  }
+  function hasPendingDraft() {
+    /* 아직 채점하지 않은 실기 답안 초안(S.drafts)이 있으면 자동 새로고침하지 않는다 */
+    try {
+      if (typeof S !== 'undefined' && S && S.drafts) {
+        for (var k in S.drafts) {
+          if (!Object.prototype.hasOwnProperty.call(S.drafts, k)) continue;
+          if (!S.drafts[k]) continue;
+          if (typeof GRADES !== 'undefined' && GRADES && GRADES[k]) continue;
+          return true;
+        }
+      }
+    } catch (e4) {}
+    return false;
+  }
+  function canAutoReload() {
+    /* 처음 열 때와 같은 조건: 아무것도 만지지 않았고 홈에서 초안 없이 머무는 중 */
+    try {
+      if (interacted || (window.scrollY || 0) > 0) return false;
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return false;
+      if (typeof S !== 'undefined' && S) {
+        if (S.screen !== 'home') return false;
+        if (S.drafts && Object.keys(S.drafts).length) return false;
+      }
+      return true;
+    } catch (e5) { return false; }
+  }
+  function showBar(remote) {
+    if (dismissed === remote) return;
+    if (typeof window.updBarShow === 'function') {
+      window.updBarShow(function () {
+        /* '지금 반영': 사용자가 직접 눌렀으니 시도 기록을 남기고 최신 ?v= 주소로 바로 연다 */
+        try { if (ss) ss.setItem(KEY, remote); } catch (e6) {}
+        location.replace(reloadUrl(remote));
+      }, function () {
+        /* '나중에': 이번 원격 build에 대해선 다시 띄우지 않는다(새 build가 나오면 다시) */
+        dismissed = remote;
+      });
+    }
+  }
+  function hideBar() {
+    if (typeof window.updBarHide === 'function') { try { window.updBarHide(); } catch (e7) {} }
+  }
+  function handle(remote, reason) {
+    if (!remote) return;
+    if (remote === selfBuild) {
+      pending = ''; dismissed = '';
+      try { if (ss) ss.removeItem(KEY); } catch (e8) {}
+      hideBar();
+      return;
+    }
+    pending = remote;
+    if (reason === 'load') {
+      /* 로드 직후 1.5초 안·홈·무입력·무스크롤·초안 없음이면 기존처럼 자동 새로고침 */
+      if (Date.now() - started <= 1500 && canAutoReload()) {
+        if (reloadTo(remote)) return;
+      }
+      showBar(remote);
+      return;
+    }
+    if (reason === 'back') {
+      if (!hasPendingDraft() && reloadTo(remote)) return;
+      showBar(remote);
+      return;
+    }
+    /* 주기(timer)·탭 복귀(visible): 홈에서 아무것도 안 했으면 자동 새로고침, 아니면 알림 바만 */
+    if (canAutoReload() && reloadTo(remote)) return;
+    showBar(remote);
+  }
+  function check(reason) {
+    if (checking) return;
+    var now = Date.now();
+    if (reason === 'timer' || reason === 'visible') {
+      if (now - lastCheck < CHECK_GAP) return;
+    } else if (reason === 'back') {
+      if (lastCheck && now - lastCheck < BACK_GAP) return;
+    }
+    checking = true;
+    lastCheck = now;
+    try {
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        return (r && r.ok) ? r.json() : null;
+      }).then(function (v) {
+        checking = false;
+        lastCheck = Date.now();
+        var remote = (v && typeof v.build === 'string') ? v.build.replace(/^\s+|\s+$/g, '') : '';
+        handle(remote, reason);
+      }).catch(function () { checking = false; });
+    } catch (e9) { checking = false; }
+  }
+  /* 뒤로가기(goBack) 끝에서 index.html이 부른다: 이미 새 build를 알고 있으면 초안 없을 때 바로 새로 열고,
+     아니면 마지막 확인이 15초 이상 지났을 때만 가볍게 다시 확인한다. */
+  window.__pcAfterBack = function () {
+    if (pending && pending !== selfBuild) {
+      if (!hasPendingDraft() && reloadTo(pending)) return;
+      showBar(pending);
+      return;
+    }
+    if (Date.now() - lastCheck >= BACK_GAP) check('back');
+  };
   /* 페이지의 스크립트를 다 받은 뒤(load) 확인한다 — 확인이 빠르면 내려받던 스크립트가 끊길 수 있다 */
-  if (document.readyState === 'complete') check();
-  else window.addEventListener('load', check, { once: true });
+  if (document.readyState === 'complete') check('load');
+  else window.addEventListener('load', function () { check('load'); }, { once: true });
+  /* 이후 60초마다 + 탭/창이 다시 보일 때 가볍게 확인한다 */
+  if (typeof setInterval === 'function') setInterval(function () { check('timer'); }, CHECK_EVERY);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check('visible'); });
 })();
 </script>
 <style>
@@ -130,6 +226,17 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .backbtn:active { transform: scale(.96); }
 .tbtitle { flex: 1; min-width: 0; font-size: .95rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tbright { flex: none; font-size: .85rem; font-weight: 700; color: var(--quiet); white-space: nowrap; }
+
+/* ---------- 새 업데이트 알림 바(폰·PC 공용) ---------- */
+.updbar { position: fixed; top: 0; left: 0; right: 0; z-index: 55; display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 5px) 10px 5px 14px; background: var(--amber-bg); color: var(--amber); border-bottom: 1px solid var(--line); font-size: .82rem; font-weight: 800; line-height: 1.3; }
+.updbar-msg { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.updbar-go { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--amber-solid); color: #FFFFFF; font-size: .82rem; font-weight: 800; white-space: nowrap; cursor: pointer; transition: transform .12s ease-out; }
+.updbar-go:active { transform: scale(.96); }
+.updbar-later { flex: none; min-height: 40px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--amber); font-size: .82rem; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.updbar-later:active { transform: scale(.94); }
+body.has-updbar #app { padding-top: var(--updbar-h, 44px); }
+body.has-updbar .topbar { top: var(--updbar-h, 44px); }
+/* ---------- 새 업데이트 알림 바 끝 ---------- */
 
 /* ---------- home ---------- */
 .home { padding-top: 26px; }
@@ -381,14 +488,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261222T185545"></script>
-<script src="data-silgi.js?v=20261222T185545"></script>
-<script src="data-yegam.js?v=20261222T185545"></script>
-<script src="figs-1.js?v=20261222T185545"></script>
-<script src="figs-2.js?v=20261222T185545"></script>
-<script src="figs-3.js?v=20261222T185545"></script>
-<script src="figs-4.js?v=20261222T185545"></script>
-<script src="progress.js?v=20261222T185545"></script>
+<script src="data-filgi.js?v=20261222T201953"></script>
+<script src="data-silgi.js?v=20261222T201953"></script>
+<script src="data-yegam.js?v=20261222T201953"></script>
+<script src="figs-1.js?v=20261222T201953"></script>
+<script src="figs-2.js?v=20261222T201953"></script>
+<script src="figs-3.js?v=20261222T201953"></script>
+<script src="figs-4.js?v=20261222T201953"></script>
+<script src="progress.js?v=20261222T201953"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -786,24 +893,32 @@ function syncFetchText(url) {
     }).catch(function () { return ''; });
   } catch (e) { return Promise.resolve(''); }
 }
+/* 원격 progress.js를 받아 파싱만 한다(병합·저장은 하지 않음). 확인 시각도 남긴다. */
+function syncFetchProgressParsed() {
+  function done(P) {
+    try { UPD.lastCheck = Date.now(); } catch (e0) {}
+    return P || null;
+  }
+  if (SYNC_MODE !== 'phone') {
+    return syncFetchText('progress.js?t=' + Date.now()).then(function (txt) {
+      return done(parseProgressText(txt));
+    }).catch(function () { return done(null); });
+  }
+  return syncFetchText(SYNC_URL + '?t=' + Date.now()).then(function (txt) {
+    var P = parseProgressText(txt);
+    if (P) return done(P);
+    /* 앱이 바깥 주소를 막을 때는 미니앱 백엔드(api/progress)가 대신 받아 온다 */
+    return syncFetchText('api/progress?t=' + Date.now()).then(function (txt2) {
+      return done(parseProgressText(txt2));
+    });
+  }).catch(function () { return done(null); });
+}
 /* 원격 progress.js를 받아 병합한다. 실패(오프라인·차단 등)해도 조용히 로컬로 동작.
    - 폰 미니앱: 밖 주소(SYNC_URL)를 ?t= 캐시버스터로 받고, 막히면 백엔드 api/progress가 대신 받는다.
    - PC 웹: 같은 사이트의 progress.js를 ?t= 캐시버스터로 새로 받는다(GitHub Pages CDN 캐시 우회). */
 function syncFetchRemote() {
-  if (SYNC_MODE !== 'phone') {
-    return syncFetchText('progress.js?t=' + Date.now()).then(function (txt) {
-      var Pw = parseProgressText(txt);
-      return Pw ? syncApplyRemote(Pw) : { changed: 0, conflicts: 0 };
-    }).catch(function () { return { changed: 0, conflicts: 0 }; });
-  }
-  return syncFetchText(SYNC_URL + '?t=' + Date.now()).then(function (txt) {
-    var P = parseProgressText(txt);
-    if (P) return syncApplyRemote(P);
-    /* 앱이 바깥 주소를 막을 때는 미니앱 백엔드(api/progress)가 대신 받아 온다 */
-    return syncFetchText('api/progress?t=' + Date.now()).then(function (txt2) {
-      var P2 = parseProgressText(txt2);
-      return P2 ? syncApplyRemote(P2) : { changed: 0, conflicts: 0 };
-    });
+  return syncFetchProgressParsed().then(function (P) {
+    return P ? syncApplyRemote(P) : { changed: 0, conflicts: 0 };
   }).catch(function () { return { changed: 0, conflicts: 0 }; });
 }
 function syncInitFromRemote() {
@@ -898,6 +1013,176 @@ function resetModalHtml() {
     '<button type="button" class="resetok" data-act="resetconfirm">초기화</button>' +
     '</div></div></div>';
 }
+
+/* ---------- 새 업데이트 알림 바(폰 미니앱·PC 공용) + 폰 미니앱 업데이트 확인 ----------
+   - 문제를 풀거나 화면을 보고 있을 때 새 원격 기록·도표(exp:* 등)가 오면 강제로 바꾸지 않고
+     화면 맨 위에 얇은 알림 바('새 업데이트 있어요' + '지금 반영' / '나중에')만 띄운다.
+   - '지금 반영'을 누르면 최신 내용을 병합해 지금 화면을 다시 그린다.
+   - '나중에'를 누르면 이번 원격 내용에 대해선 다시 띄우지 않는다(원격 내용이 또 바뀌면 다시 띄운다).
+   - 뒤로가기(goBack) 때: 새 내용이 있으면 바로 반영한다(PC 웹은 build_pages.py가 심은 스크립트가 처리).
+   - 60초마다, 그리고 탭/화면이 다시 보일 때 15초 이상 간격으로 가볍게 확인한다.
+   - note:* 요약노트는 동기화 제외 키라 원격에서 오지도, 여기서 지워지지도 않는다. */
+var UPD_EVERY = 60000;
+var UPD_MIN_GAP = 15000;
+var UPD_BACK_GAP = 15000;
+var UPD = { pending: null, key: '', dismissed: '', lastCheck: 0, checking: false, interacted: false };
+var updBarApply = null, updBarLater = null;
+
+function updMarkInteract() { UPD.interacted = true; }
+
+function updBarHide() {
+  try {
+    if (typeof document === 'undefined') return;
+    var b = document.getElementById('updbar');
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+    if (document.body && document.body.classList) document.body.classList.remove('has-updbar');
+    if (document.documentElement && document.documentElement.style) document.documentElement.style.removeProperty('--updbar-h');
+  } catch (e) {}
+}
+function updBarVisible() {
+  try { return !!(typeof document !== 'undefined' && document.getElementById('updbar')); } catch (e) { return false; }
+}
+/* 상단 알림 바를 띄운다. applyFn: '지금 반영', laterFn: '나중에'(닫기)를 눌렀을 때 */
+function updBarShow(applyFn, laterFn) {
+  if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') return;
+  updBarApply = applyFn || null;
+  updBarLater = laterFn || null;
+  var b = document.getElementById('updbar');
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'updbar';
+    b.className = 'updbar';
+    b.setAttribute('role', 'status');
+    b.innerHTML = '<span class="updbar-msg">새 업데이트 있어요</span>' +
+      '<button type="button" class="updbar-go" data-upd="apply">지금 반영</button>' +
+      '<button type="button" class="updbar-later" data-upd="later" aria-label="나중에 닫기">나중에</button>';
+    b.addEventListener('click', function (ev) {
+      var t = ev.target, act = null;
+      while (t && t !== b) {
+        if (t.getAttribute && t.getAttribute('data-upd')) { act = t.getAttribute('data-upd'); break; }
+        t = t.parentNode;
+      }
+      if (act === 'apply') {
+        if (typeof updBarApply === 'function') { try { updBarApply(); } catch (e0) {} }
+      } else if (act === 'later') {
+        if (typeof updBarLater === 'function') { try { updBarLater(); } catch (e1) {} }
+        updBarHide();
+      }
+    });
+    document.body.appendChild(b);
+  }
+  try {
+    document.body.classList.add('has-updbar');
+    var h = b.offsetHeight || 44;
+    document.documentElement.style.setProperty('--updbar-h', h + 'px');
+  } catch (e2) {}
+}
+
+function updPendingDraft() {
+  /* 아직 채점하지 않은 실기 답안 초안이 있는지 */
+  try {
+    if (typeof S === 'undefined' || !S || !S.drafts) return false;
+    for (var k in S.drafts) {
+      if (!Object.prototype.hasOwnProperty.call(S.drafts, k)) continue;
+      if (!S.drafts[k]) continue;
+      if (typeof GRADES !== 'undefined' && GRADES && GRADES[k]) continue;
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+function updRemoteKey(P) {
+  /* 원격 내용이 바뀌면 달라지는 식별자 — '나중에'로 닫은 뒤에도 새 내용이 오면 다시 알린다 */
+  if (!P || typeof P !== 'object') return '';
+  var vals = (P.values && typeof P.values === 'object') ? P.values : {};
+  var ks = Object.keys(vals).sort();
+  var out = String(P.updated || '');
+  for (var i = 0; i < ks.length; i++) out += '|' + ks[i] + '=' + String(vals[ks[i]]);
+  return out;
+}
+function updHasNew(P) {
+  /* 원격 기록을 지금 로컬 기록과 합쳤을 때 달라지는 값(새 기록·새 도표 exp: 등)이 있으면 true */
+  if (!P || !P.values || typeof P.values !== 'object') return false;
+  var remote = { values: P.values, stamps: (P.stamps && typeof P.stamps === 'object') ? P.stamps : {} };
+  var local = { values: localSyncValues(), stamps: readSyncMeta().stamps };
+  var merged = syncMergeProgress(remote, local);
+  var lv = local.values;
+  for (var k in merged.values) if (Object.prototype.hasOwnProperty.call(merged.values, k)) {
+    if (String(lv[k] == null ? '' : lv[k]) !== String(merged.values[k])) return true;
+  }
+  return false;
+}
+function updApplyPhone() {
+  /* '지금 반영'·뒤로가기: 쌓아 둔 원격 기록을 지금 화면에 합치고 다시 그린다 */
+  var P = UPD.pending;
+  UPD.pending = null; UPD.key = '';
+  updBarHide();
+  if (!P) return false;
+  try { syncApplyRemote(P); } catch (e) {}
+  return true;
+}
+function updDismissPhone() { UPD.dismissed = UPD.key; }
+function updBackPhone() {
+  /* goBack() 끝: 이미 새 내용을 알고 있으면 바로 반영, 아니면 직전 확인 후 15초 이상 지났을 때만 확인 */
+  if (UPD.pending) { updApplyPhone(); return; }
+  if (UPD.checking) return;
+  if (UPD.lastCheck && Date.now() - UPD.lastCheck < UPD_BACK_GAP) return;
+  updCheckPhone('back');
+}
+function updCheckPhone(reason) {
+  if (SYNC_MODE !== 'phone') return;
+  if (typeof fetch !== 'function') return;
+  if (UPD.checking) return;
+  var now = Date.now();
+  if (reason === 'timer' || reason === 'visible') {
+    if (now - UPD.lastCheck < UPD_MIN_GAP) return;
+  } else if (reason === 'back') {
+    if (UPD.lastCheck && now - UPD.lastCheck < UPD_BACK_GAP) return;
+  }
+  UPD.checking = true;
+  UPD.lastCheck = now;
+  syncFetchProgressParsed().then(function (P) {
+    UPD.checking = false;
+    UPD.lastCheck = Date.now();
+    if (!P) return;
+    if (!updHasNew(P)) {
+      /* 이미 다 반영된 내용이면 쌓아 둔 알림을 지운다 */
+      if (UPD.pending) { UPD.pending = null; UPD.key = ''; }
+      return;
+    }
+    UPD.pending = P;
+    UPD.key = updRemoteKey(P);
+    if (reason === 'back') { updApplyPhone(); return; }
+    /* 홈에 있고 아무것도 만지지 않았으면 방해 없이 바로 반영한다(처음 열 때 동작과 같은 결) */
+    if (S.screen === 'home' && !UPD.interacted && !(window.scrollY || 0) && !updPendingDraft()) {
+      updApplyPhone();
+      return;
+    }
+    if (UPD.key !== UPD.dismissed) updBarShow(updApplyPhone, updDismissPhone);
+  });
+}
+function updInit() {
+  if (SYNC_MODE !== 'phone') return;
+  try {
+    var evs = ['pointerdown', 'keydown', 'input', 'touchstart', 'wheel'];
+    for (var i = 0; i < evs.length; i++) {
+      try { document.addEventListener(evs[i], updMarkInteract, { passive: true }); } catch (e0) {}
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (typeof document.hidden === 'boolean' && document.hidden) return;
+      updCheckPhone('visible');
+    });
+  } catch (e1) {}
+  if (typeof setInterval === 'function') {
+    try { setInterval(function () { updCheckPhone('timer'); }, UPD_EVERY); } catch (e2) {}
+  }
+}
+function updAfterBack() {
+  /* goBack() 끝에서 부른다: 폰은 원격 새 기록을 확인해 바로 반영, PC 웹은 빌드 스크립트(__pcAfterBack)가 처리 */
+  if (SYNC_MODE === 'phone') { try { updBackPhone(); } catch (e) {} return; }
+  try { if (typeof window.__pcAfterBack === 'function') window.__pcAfterBack(); } catch (e2) {}
+}
+/* ---------- 새 업데이트 알림 바 + 폰 미니앱 업데이트 확인 끝 ---------- */
 
 /* ---------- search ---------- */
 function haystack(exam, ref) {
@@ -1782,6 +2067,7 @@ function goBack() {
       S.screen = 'yegam';
       render();
       window.scrollTo(0, S.ygScroll || 0);
+      updAfterBack();
       return;
     }
     var info = listInfo(S.ctx);
@@ -1797,6 +2083,7 @@ function goBack() {
     render();
     window.scrollTo(0, 0);
   }
+  updAfterBack();
 }
 
 /* ---------- state changes ---------- */
@@ -2790,6 +3077,7 @@ function init() {
   bindEvents();
   render();
   syncInitFromRemote();
+  updInit();
 }
 if (document.getElementById('app')) init();
 else document.addEventListener('DOMContentLoaded', init);
