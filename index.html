@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261223T051445";
+window.BUILD_ID = "20261223T054813";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -673,21 +673,17 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261223T051445"></script>
-<script src="data-silgi.js?v=20261223T051445"></script>
-<script src="data-yegam.js?v=20261223T051445"></script>
-<script src="figs-1.js?v=20261223T051445"></script>
-<script src="figs-2.js?v=20261223T051445"></script>
-<script src="figs-3.js?v=20261223T051445"></script>
-<script src="figs-4.js?v=20261223T051445"></script>
-<script src="progress.js?v=20261223T051445"></script>
+<script src="chunks/index.js?v=20261223T054813"></script>
+<script src="progress.js?v=20261223T054813"></script>
 <script>
+/* 나눠 불러오기(lazy): 처음에는 가벼운 목차(window.EXAM_INDEX)만 받고, 문제 본문은 선택한
+   과목·회차·세트의 조각(chunks/*.json)을 그때그때 받으며, 그림(figs/*.png)은 문제 화면에 들어갈 때만 부른다. */
 var LS = null, SS = null, app = null;
-var FD = window.EXAM_FILGI || null;
-var SD = window.EXAM_SILGI || null;
-var YG = window.EXAM_YEGAM || null;
-var FIGS = window.EXAM_FIGS || {};
-var FIGMETA = window.EXAM_FIGMETA || {};
+var FD = null;      // 목차에서 만든 필기 메타데이터(회차 이름·항목 수)
+var SD = null;      // 목차에서 만든 실기 메타데이터
+var YG = null;      // 목차에서 만든 2027 예상문제 메타데이터
+var FIGS = {};      // 그림 키 → 'figs/<키>.png'
+var FIGMETA = {};   // 그림 키 → [너비, 높이]
 var ITEMS = {};
 var TOPIC_LIST = { f: {}, s: {} };
 var ROUND_LIST = { f: {}, s: {} };
@@ -750,6 +746,7 @@ var BUILTIN_EXPLAINS = {
 };
 var BUILTIN_GEMINI = {
   'f:2023-1:7': 'gemini/f_2023_1_7.png',
+  'f:2024-2:10': 'gemini/f_2024_2_10.png',
   'f:2024-2:20': 'gemini/f_2024_2_20.png',
   'f:2025-1:2': 'gemini/f_2025_1_2.png',
   'f:2025-3:10': 'gemini/f_2025_3_10.png',
@@ -762,11 +759,14 @@ var NOTES = {}; // 요약노트 발췌 이미지(note:<ref>) — 이 폰 미니�
 var MIXES = {};
 var SEARCH_CACHE = {};
 var SEARCH_LIMIT = 300;
+var CHUNK_STATE = {};    // 조각 id → 1(불러옴)
+var CHUNK_PROMISE = {};  // 조각 id → 받는 중인 Promise
 var S = {
   screen: 'home', exam: null, mode: 'topic', ctx: null, list: [], idx: 0,
   revealed: false, picked: null, font: 'm', query: '', searchMsg: '',
   searchResults: null, searchTruncated: false, menuScroll: 0, listScroll: 0,
   drafts: {}, ghMsg: '', ghErr: false, ghBusy: false, resetAsk: false, resetMsg: '',
+  loading: '', loadErr: '', loadToken: 0,
   askGemOpen: false, askGemOpenRef: '', askGemText: '', askGemMsg: '', askGemErr: false, askGemMsgRef: ''
 };
 
@@ -814,59 +814,69 @@ function statsRefs(refs) {
   return { total: refs.length, solved: solved, correct: correct };
 }
 
-/* ---------- indices ---------- */
+/* ---------- indices (가벼운 목차 EXAM_INDEX → 뼈대) ---------- */
+/* 처음에는 목차(chunks/index.js)만 받아 ITEMS에 번호·항목만 있는 뼈대를 만든다.
+   문제 본문·보기·해설은 선택한 과목·회차·세트의 조각(chunks/*.json)을 불러올 때 채워진다. */
 function buildIndices() {
+  var IX = window.EXAM_INDEX || {};
+  var F = IX.filgi || {}, SX = IX.silgi || {}, YX = IX.yegam || {};
   var i, j;
-  if (FD && FD.subjects) {
-    for (i = 0; i < FD.subjects.length; i++) {
-      var sub = FD.subjects[i];
-      for (j = 0; j < sub.topics.length; j++) {
-        var tp = sub.topics[j];
-        TOPIC_INFO.f[tp.code] = { code: tp.code, name: tp.name, oos: !!tp.oos, subjectId: sub.id, subjectNum: sub.num, subjectName: sub.name };
-      }
+  FD = { rounds: [], subjects: F.subjects || [], oos: F.oos || {}, total: F.total || 0 };
+  SD = { rounds: [], topics: SX.topics || [], total: SX.total || 0 };
+  YG = { version: YX.version || 1, groups: YX.groups || {}, sets: [] };
+  for (i = 0; i < FD.subjects.length; i++) {
+    var sub = FD.subjects[i];
+    for (j = 0; j < sub.topics.length; j++) {
+      var tp = sub.topics[j];
+      TOPIC_INFO.f[tp.code] = { code: tp.code, name: tp.name, oos: !!tp.oos, subjectId: sub.id, subjectNum: sub.num, subjectName: sub.name };
     }
   }
-  if (SD && SD.topics) {
-    for (i = 0; i < SD.topics.length; i++) {
-      var st = SD.topics[i];
-      TOPIC_INFO.s[st.code] = { code: st.code, name: st.name, detail: st.detail, count: st.count };
+  for (i = 0; i < SD.topics.length; i++) {
+    var st = SD.topics[i];
+    TOPIC_INFO.s[st.code] = { code: st.code, name: st.name, detail: st.detail, count: st.count };
+  }
+  var fr = F.rounds || [];
+  for (i = 0; i < fr.length; i++) {
+    var rd = fr[i];
+    FD.rounds.push({ key: rd.key, year: rd.year, round: rd.round, label: rd.label, date: rd.date || '', count: rd.count });
+    ROUND_INFO.f[rd.key] = { key: rd.key, label: rd.label, date: rd.date || '', count: rd.count };
+    ROUND_LIST.f[rd.key] = [];
+    for (j = 0; j < rd.questions.length; j++) {
+      var qm = rd.questions[j];
+      var no = qm[0], topic = qm[1];
+      var ref = 'f:' + rd.key + ':' + no;
+      var tinfo = TOPIC_INFO.f[topic];
+      ITEMS[ref] = {
+        no: no, topic: topic, ref: ref, exam: 'f', roundKey: rd.key, rlabel: rd.label,
+        chunk: 'f-' + rd.key + '-' + (tinfo ? tinfo.subjectId : 'NA')
+      };
+      if (!TOPIC_LIST.f[topic]) TOPIC_LIST.f[topic] = [];
+      TOPIC_LIST.f[topic].push(ref);
+      ROUND_LIST.f[rd.key].push(ref);
+      ALL_LIST.f.push(ref);
     }
   }
-  if (FD && FD.rounds) {
-    for (i = 0; i < FD.rounds.length; i++) {
-      var rd = FD.rounds[i];
-      ROUND_INFO.f[rd.key] = { key: rd.key, label: rd.label, date: rd.date || '', count: rd.questions.length };
-      ROUND_LIST.f[rd.key] = [];
-      for (j = 0; j < rd.questions.length; j++) {
-        var q = rd.questions[j];
-        var ref = 'f:' + rd.key + ':' + q.no;
-        q.ref = ref; q.exam = 'f'; q.roundKey = rd.key; q.rlabel = rd.label;
-        ITEMS[ref] = q;
-        if (!TOPIC_LIST.f[q.topic]) TOPIC_LIST.f[q.topic] = [];
-        TOPIC_LIST.f[q.topic].push(ref);
-        ROUND_LIST.f[rd.key].push(ref);
-        ALL_LIST.f.push(ref);
-      }
+  var sr = SX.rounds || [];
+  for (i = 0; i < sr.length; i++) {
+    var rd2 = sr[i];
+    SD.rounds.push({ key: rd2.key, label: rd2.label, date: '', count: rd2.count });
+    ROUND_INFO.s[rd2.key] = { key: rd2.key, label: rd2.label, date: '', count: rd2.count };
+    ROUND_LIST.s[rd2.key] = [];
+    for (j = 0; j < rd2.items.length; j++) {
+      var im = rd2.items[j];
+      var no2 = im[0], topic2 = String(im[1]);
+      var ref2 = 's:' + rd2.key + ':' + no2;
+      ITEMS[ref2] = {
+        no: no2, topic: topic2, ref: ref2, exam: 's', roundKey: rd2.key, rlabel: rd2.label,
+        chunk: 's-' + rd2.key + '-' + topic2
+      };
+      if (!TOPIC_LIST.s[topic2]) TOPIC_LIST.s[topic2] = [];
+      TOPIC_LIST.s[topic2].push(ref2);
+      ROUND_LIST.s[rd2.key].push(ref2);
+      ALL_LIST.s.push(ref2);
     }
   }
-  if (SD && SD.rounds) {
-    for (i = 0; i < SD.rounds.length; i++) {
-      var rd2 = SD.rounds[i];
-      ROUND_INFO.s[rd2.key] = { key: rd2.key, label: rd2.label, date: '', count: rd2.items.length };
-      ROUND_LIST.s[rd2.key] = [];
-      for (j = 0; j < rd2.items.length; j++) {
-        var it = rd2.items[j];
-        var ref2 = 's:' + rd2.key + ':' + it.no;
-        it.ref = ref2; it.exam = 's'; it.roundKey = rd2.key; it.rlabel = rd2.label;
-        ITEMS[ref2] = it;
-        if (!TOPIC_LIST.s[it.topic]) TOPIC_LIST.s[it.topic] = [];
-        TOPIC_LIST.s[it.topic].push(ref2);
-        ROUND_LIST.s[rd2.key].push(ref2);
-        ALL_LIST.s.push(ref2);
-      }
-    }
-  }
-  buildYegam();
+  buildYegam(YX, IX.figs || {});
 }
 
 /* ---------- 2027 예상문제 색인 ---------- */
@@ -874,27 +884,106 @@ function yegamRefOf(set, q) {
   if (set.exam === 'f') return 'ef:' + set.date + '-' + set.paper + ':' + q.no;
   return 'es:' + set.date + ':' + q.no;
 }
-function buildYegam() {
-  if (!YG || !YG.sets) return;
-  var figs = YG.figs || {};
-  for (var fk in figs) {
-    if (Object.prototype.hasOwnProperty.call(figs, fk)) YGFIGS[fk] = figs[fk];
+function yegamChunkId(set) { return 'y-' + String(set.id).replace(/:/g, '_'); }
+function buildYegam(YX, figmeta) {
+  /* 그림은 메타·경로만 갖고, 실제 PNG는 문제 화면에 들어갈 때 <img>가 부른다 */
+  for (var fk in figmeta) {
+    if (Object.prototype.hasOwnProperty.call(figmeta, fk)) {
+      if (fk.indexOf('yg_') === 0) {
+        YGFIGS[fk] = { src: 'figs/' + fk + '.png', w: figmeta[fk][0], h: figmeta[fk][1] };
+      } else {
+        FIGMETA[fk] = figmeta[fk];
+        FIGS[fk] = 'figs/' + fk + '.png';
+      }
+    }
   }
-  for (var i = 0; i < YG.sets.length; i++) {
-    var set = YG.sets[i];
+  var sets = (YX && YX.sets) || [];
+  for (var i = 0; i < sets.length; i++) {
+    var sm = sets[i];
+    var set = { id: sm.id, exam: sm.exam, date: sm.date, paper: sm.paper, round: sm.round, group: sm.group, label: sm.label, count: sm.count };
     YG_SETS.push(set);
     YG_BY_ID[set.id] = set;
     YG_LIST[set.id] = [];
-    for (var j = 0; j < set.questions.length; j++) {
-      var q = set.questions[j];
+    set.questions = [];
+    var cid = yegamChunkId(set);
+    for (var j = 0; j < sm.questions.length; j++) {
+      var qm = sm.questions[j];
+      var q = {
+        no: qm[0], topic: qm[1], exam: set.exam, roundKey: set.id, rlabel: set.label,
+        yg: 1, ygSet: set.id, ygRound: set.round, ygGroup: set.group, ygDate: set.date, chunk: cid
+      };
       var ref = yegamRefOf(set, q);
-      q.ref = ref; q.exam = set.exam; q.roundKey = set.id; q.rlabel = set.label;
-      q.yg = 1; q.ygSet = set.id; q.ygRound = set.round; q.ygGroup = set.group; q.ygDate = set.date;
+      q.ref = ref;
       ITEMS[ref] = q;
+      set.questions.push(q);
       YG_LIST[set.id].push(ref);
       YG_ALL[set.exam].push(ref);
     }
   }
+}
+
+/* ---------- 나눠 불러오기: 조각(chunks/*.json) 불러쓰기 ---------- */
+function chunkUrl(id) {
+  return 'chunks/' + id + '.json' + (window.BUILD_ID ? ('?v=' + encodeURIComponent(window.BUILD_ID)) : '');
+}
+function applyChunkData(id, data) {
+  /* 조각의 문항 본문을 목차로 만들어 둔 ITEMS[ref] 뼈대에 채운다 */
+  if (!data || !data.items) return;
+  CHUNK_STATE[id] = 1;
+  var kind = data.kind, i, q, ref, it;
+  var set = kind === 'y' ? YG_BY_ID[data.set] : null;
+  for (i = 0; i < data.items.length; i++) {
+    q = data.items[i];
+    if (kind === 'f') ref = 'f:' + data.round + ':' + q.no;
+    else if (kind === 's') ref = 's:' + data.round + ':' + q.no;
+    else if (set) ref = yegamRefOf(set, q);
+    else continue;
+    it = ITEMS[ref];
+    if (!it) continue;
+    for (var k in q) if (Object.prototype.hasOwnProperty.call(q, k)) it[k] = q[k];
+    it._loaded = 1;
+  }
+}
+function loadOneChunk(id) {
+  if (CHUNK_STATE[id] === 1) return Promise.resolve();
+  if (CHUNK_PROMISE[id]) return CHUNK_PROMISE[id];
+  if (typeof fetch !== 'function') return Promise.reject(new Error('fetch unavailable'));
+  var p = fetch(chunkUrl(id)).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(function (data) {
+    applyChunkData(id, data);
+    delete CHUNK_PROMISE[id];
+  }, function (err) {
+    delete CHUNK_PROMISE[id];
+    throw err;
+  });
+  CHUNK_PROMISE[id] = p;
+  return p;
+}
+function loadChunkFiles(ids) {
+  var tasks = [];
+  for (var i = 0; i < ids.length; i++) tasks.push(loadOneChunk(ids[i]));
+  return Promise.all(tasks);
+}
+function chunkIdsForRefs(refs) {
+  var ids = [], seen = {}, i;
+  for (i = 0; i < refs.length; i++) {
+    var it = ITEMS[refs[i]];
+    var c = it && it.chunk;
+    if (c && !seen[c]) { seen[c] = 1; ids.push(c); }
+  }
+  return ids;
+}
+function chunkIdsForCtx(ctx) {
+  if (!ctx) return [];
+  if (ctx.mode === 'search') return chunkIdsForRefs(ALL_LIST[ctx.exam] || []);
+  return chunkIdsForRefs(buildList(ctx));
+}
+function missingChunks(ids) {
+  var out = [], i;
+  for (i = 0; i < ids.length; i++) if (CHUNK_STATE[ids[i]] !== 1) out.push(ids[i]);
+  return out;
 }
 
 function loadStorage() {
@@ -1399,7 +1488,22 @@ function noticeOpenRef(ref) {
   S.idx = idx;
   S.listScroll = 0;
   S.menuScroll = 0;
-  openQuestion(idx);
+  S.loadToken = (S.loadToken || 0) + 1;
+  var token = S.loadToken;
+  var need = missingChunks(chunkIdsForCtx(ctx));
+  if (!need.length) { openQuestion(idx); return true; }
+  S.screen = 'q';
+  loadScreen('문제를 불러오는 중…');
+  loadChunkFiles(need).then(function () {
+    if (token !== S.loadToken) return;
+    S.loading = '';
+    openQuestion(idx);
+  }, function () {
+    if (token !== S.loadToken) return;
+    S.loading = '';
+    S.loadErr = '문제를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';
+    render();
+  });
   return true;
 }
 function noticeMarkup(unseen) {
@@ -2032,7 +2136,7 @@ function figHtml(key) {
   if (!src) return '<p class="note">그림을 불러오지 못했어요.</p>';
   var meta = FIGMETA[key] || [680, 400];
   return '<figure class="fig" data-fig="' + esc(key) + '" data-w="' + meta[0] + '">' +
-    '<div class="figscroll"><img src="' + src + '" alt="문제 그림"></div>' +
+    '<div class="figscroll"><img src="' + esc(src) + '" alt="문제 그림" loading="lazy" decoding="async"></div>' +
     '<span class="fighint">그림을 옆으로 밀면 오른쪽 나머지 부분을 볼 수 있어요.</span>' +
     '<button type="button" class="figbtn" data-act="figzoom">그림 크게 보기</button>' +
     '</figure>';
@@ -2042,7 +2146,7 @@ function ygFigHtml(key) {
   if (!f || !f.src) return '<p class="note">그림을 불러오지 못했어요.</p>';
   var w = f.w || 680;
   return '<figure class="fig" data-fig="' + esc(key) + '" data-w="' + w + '">' +
-    '<div class="figscroll"><img src="' + f.src + '" alt="문제 그림"></div>' +
+    '<div class="figscroll"><img src="' + esc(f.src) + '" alt="문제 그림" loading="lazy" decoding="async"></div>' +
     '<span class="fighint">그림을 옆으로 밀면 오른쪽 나머지 부분을 볼 수 있어요.</span>' +
     '<button type="button" class="figbtn" data-act="figzoom">그림 크게 보기</button>' +
     '</figure>';
@@ -2559,7 +2663,7 @@ function viewQuestion() {
     html += '<section class="explainbox" id="explainbox" aria-label="피클 설명 도표"' + boxHidden + '>' +
       '<div class="explain-title">피클이 그린 설명 도표</div>' +
       '<figure class="fig explainfig" data-w="1080">' +
-      '<div class="figscroll"><img class="explain-img" src="' + esc(EXPLAINS[ref]) + '" alt="이 문제 설명 도표"></div>' +
+      '<div class="figscroll"><img class="explain-img" data-src="' + esc(EXPLAINS[ref]) + '" alt="이 문제 설명 도표" loading="lazy" decoding="async"></div>' +
       '<span class="fighint">도표를 옆으로 밀면 오른쪽 나머지 부분을 볼 수 있어요.</span>' +
       '<button type="button" class="figbtn" data-act="figzoom" data-label="도표 크게 보기">도표 크게 보기</button>' +
       '</figure>' +
@@ -2572,7 +2676,7 @@ function viewQuestion() {
     html += '<section class="explainbox geminibox" id="geminibox" aria-label="제미나이 학습 요약 이미지"' + boxHidden + '>' +
       '<div class="explain-title">제미나이 학습 요약 이미지</div>' +
       '<figure class="fig explainfig" data-w="1080">' +
-      '<div class="figscroll"><img class="explain-img gemini-img" src="' + esc(GEMINIS[ref]) + '" alt="제미나이 학습 요약 이미지" data-act="figzoom"></div>' +
+      '<div class="figscroll"><img class="explain-img gemini-img" data-src="' + esc(GEMINIS[ref]) + '" alt="제미나이 학습 요약 이미지" data-act="figzoom" loading="lazy" decoding="async"></div>' +
       '<span class="fighint">이미지를 옆으로 밀면 오른쪽 나머지 부분을 볼 수 있어요.</span>' +
       '<button type="button" class="figbtn" data-act="figzoom" data-label="제미나이 이미지 크게 보기">제미나이 이미지 크게 보기</button>' +
       '</figure>' +
@@ -2584,7 +2688,7 @@ function viewQuestion() {
     html += '<section class="explainbox" id="notebox" aria-label="요약노트 해당 부분"' + boxHidden + '>' +
       '<div class="explain-title">요약노트 해당 부분</div>' +
       '<figure class="fig explainfig" data-w="1080">' +
-      '<div class="figscroll"><img class="explain-img" src="' + esc(NOTES[ref]) + '" alt="요약노트 해당 부분"></div>' +
+      '<div class="figscroll"><img class="explain-img" data-src="' + esc(NOTES[ref]) + '" alt="요약노트 해당 부분" loading="lazy" decoding="async"></div>' +
       '<span class="fighint">요약노트를 옆으로 밀면 오른쪽 나머지 부분을 볼 수 있어요.</span>' +
       '<button type="button" class="figbtn" data-act="figzoom" data-label="요약노트 크게 보기">요약노트 크게 보기</button>' +
       '</figure>' +
@@ -2606,9 +2710,23 @@ function holdAsk() {
     try { h.appendChild(a); } catch (e) {}
   }
 }
+/* 나눠 불러오기: 조각을 받는 동안 잠깐 보여 주는 화면 */
+function loadScreen(message) {
+  S.loading = message || '불러오는 중…';
+  S.loadErr = '';
+  render();
+  window.scrollTo(0, 0);
+}
+function viewLoading() {
+  var html = topbar('뒤로', '정보처리기사 2027 기출문제', '');
+  html += '<div class="listhead"><p class="list-prog" role="status">' + esc(S.loading || '불러오는 중…') + '</p></div>';
+  if (S.loadErr) html += '<p class="empty">' + esc(S.loadErr) + '</p>';
+  return html;
+}
 function render() {
   var html;
-  if (S.screen === 'home') html = viewHome();
+  if (S.loading || S.loadErr) html = viewLoading();
+  else if (S.screen === 'home') html = viewHome();
   else if (S.screen === 'menu') html = viewMenu();
   else if (S.screen === 'yegam') html = viewYegam();
   else if (S.screen === 'list') html = viewList();
@@ -2616,7 +2734,7 @@ function render() {
   holdAsk();
   app.innerHTML = html + (S.resetAsk ? resetModalHtml() : '');
   document.documentElement.setAttribute('data-font', S.font);
-  app.className = (S.screen === 'q') ? 'has-bottom-nav' : '';
+  app.className = (S.screen === 'q' && !S.loading) ? 'has-bottom-nav' : '';
 }
 
 /* ---------- navigation ---------- */
@@ -2633,8 +2751,26 @@ function openList(ctx) {
   S.ctx = ctx;
   S.list = listForCtx(ctx);
   S.screen = 'list';
-  render();
-  window.scrollTo(0, 0);
+  S.loadToken = (S.loadToken || 0) + 1;
+  var token = S.loadToken;
+  var need = missingChunks(chunkIdsForCtx(ctx));
+  if (!need.length) {
+    S.loading = ''; S.loadErr = '';
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
+  loadScreen('목록을 불러오는 중…');
+  loadChunkFiles(need).then(function () {
+    if (token !== S.loadToken) return;
+    S.loading = '';
+    render();
+  }, function () {
+    if (token !== S.loadToken) return;
+    S.loading = '';
+    S.loadErr = '문제 데이터를 불러오지 못했어요. 인터넷 연결을 확인하고 목록을 다시 눌러 주세요.';
+    render();
+  });
 }
 function openQuestion(idx) {
   if (idx < 0 || idx >= S.list.length) return;
@@ -2645,6 +2781,29 @@ function openQuestion(idx) {
   S.askGemOpen = false; S.askGemOpenRef = ''; S.askGemText = '';
   S.askGemMsg = ''; S.askGemErr = false; S.askGemMsgRef = '';
   try { SS.setItem('last', JSON.stringify({ ref: ref, ctx: S.ctx })); } catch (e) {}
+  S.loadToken = (S.loadToken || 0) + 1;
+  var token = S.loadToken;
+  var it = ITEMS[ref];
+  var need = (it && it.chunk && CHUNK_STATE[it.chunk] !== 1) ? [it.chunk] : [];
+  if (!need.length) {
+    S.loading = ''; S.loadErr = '';
+    finishQuestion(token);
+    return;
+  }
+  loadScreen('문제를 불러오는 중…');
+  loadChunkFiles(need).then(function () {
+    if (token !== S.loadToken) return;
+    S.loading = '';
+    finishQuestion(token);
+  }, function () {
+    if (token !== S.loadToken) return;
+    S.loading = '';
+    S.loadErr = '문제를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+    render();
+  });
+}
+function finishQuestion(token) {
+  if (token !== S.loadToken) return;
   render();
   window.scrollTo(0, 0);
   applyReveal(false);
@@ -2652,6 +2811,23 @@ function openQuestion(idx) {
 function resumeLast() {
   var last = getLast();
   if (!last) { render(); return; }
+  S.loadToken = (S.loadToken || 0) + 1;
+  var token = S.loadToken;
+  var need = missingChunks(chunkIdsForCtx(last.ctx));
+  if (!need.length) { resumeLastGo(last); return; }
+  loadScreen('이어서 보기를 불러오는 중…');
+  loadChunkFiles(need).then(function () {
+    if (token !== S.loadToken) return;
+    S.loading = '';
+    resumeLastGo(last);
+  }, function () {
+    if (token !== S.loadToken) return;
+    S.loading = '';
+    S.loadErr = '문제 데이터를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';
+    render();
+  });
+}
+function resumeLastGo(last) {
   var refs = listForCtx(last.ctx);
   var idx = refs.indexOf(last.ref);
   if (idx < 0) {
@@ -2676,6 +2852,9 @@ function openFromSearch(i) {
   openQuestion(i);
 }
 function goBack() {
+  /* 조각을 기다리던 중에 뒤로 가면 그 기다림은 버린다 */
+  S.loading = ''; S.loadErr = '';
+  S.loadToken = (S.loadToken || 0) + 1;
   if (S.screen === 'q') {
     /* 문제를 풀고 목록으로 돌아오면 지금 채점 상태로 다시 묶는다(안 푼 → 틀린 → 맞힌, Random이면 안 푼 묶음만 섞인 순서·틀린/맞힌은 최근순) */
     if (S.ctx && S.ctx.mode !== 'search' && S.list && S.list.length) S.list = listForCtx(S.ctx);
@@ -3841,6 +4020,8 @@ function applyReveal(doScroll) {
   /* 제미나이 학습 요약 이미지도 채점·정답 공개 뒤에만 보인다(채점 전에는 hidden) */
   var gb = document.getElementById('geminibox');
   if (gb) gb.hidden = !S.revealed;
+  /* 피클 도표·제미나이·요약노트 그림은 지금 보여 줄 때(src가 없던 때)에만 불러온다 */
+  if (S.revealed) loadLazyImgs();
   if (it.exam === 'f') {
     var correct = '①②③④'.indexOf(it.answer);
     var opts = document.querySelectorAll('.opt');
@@ -3870,6 +4051,16 @@ function applyReveal(doScroll) {
   applyGrades();
   if (doScroll && S.revealed && box && box.scrollIntoView) {
     try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+  }
+}
+function loadLazyImgs() {
+  /* <img data-src="...">는 보여 줄 때만 src를 붙여 불러온다(목록·다른 문제 화면에서는 내려받지 않음).
+     한 번 붙인 src는 그대로 두어 다시 숨길 때도 다시 받지 않는다. */
+  if (typeof document === 'undefined' || !document.querySelectorAll) return;
+  var els = document.querySelectorAll('img[data-src]');
+  for (var i = 0; i < els.length; i++) {
+    var im = els[i];
+    if (!im.getAttribute('src')) im.setAttribute('src', im.getAttribute('data-src'));
   }
 }
 function toggleFigZoom(el) {
@@ -3920,6 +4111,24 @@ function doSearch() {
     render(); window.scrollTo(0, 0);
     return;
   }
+  /* 찾기는 문제 글 전체를 봐야 해서, 이 시험(exam)의 남은 조각을 그때 한 번에 받는다 */
+  S.loadToken = (S.loadToken || 0) + 1;
+  var token = S.loadToken;
+  var need = missingChunks(chunkIdsForRefs(ALL_LIST[S.exam] || []));
+  if (!need.length) { doSearchRun(q); return; }
+  loadScreen('찾을 문제를 불러오는 중…');
+  loadChunkFiles(need).then(function () {
+    if (token !== S.loadToken) return;
+    S.loading = '';
+    doSearchRun(q);
+  }, function () {
+    if (token !== S.loadToken) return;
+    S.loading = '';
+    S.loadErr = '문제 데이터를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 찾아 주세요.';
+    render();
+  });
+}
+function doSearchRun(q) {
   var res = searchExam(S.exam, q);
   S.searchResults = res.refs; S.searchTruncated = res.truncated;
   S.searchMsg = '';
@@ -4039,7 +4248,7 @@ function bindEvents() {
 function init() {
   app = document.getElementById('app');
   LS = window.localStorage; SS = window.sessionStorage;
-  if (!FD || !SD) {
+  if (!window.EXAM_INDEX) {
     if (app) app.innerHTML = '<p class="empty">데이터를 불러오지 못했어요. 페이지를 다시 열어 주세요.</p>';
     return;
   }
