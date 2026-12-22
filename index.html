@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261222T180134";
+window.BUILD_ID = "20261222T184408";
 (function () {
   /* PC 빌드 전용: version.json을 캐시 없이 받아 원격 build가 다르면 ?v=<원격 build>로 한 번만 새로 연다.
      (build_pages.py가 심음. 폰 미니앱 원본에는 없음) */
@@ -23,33 +23,38 @@ window.BUILD_ID = "20261222T180134";
   }
   var ss = null;
   try { ss = window.sessionStorage; } catch (e0) {}
-  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-    return (r && r.ok) ? r.json() : null;
-  }).then(function (v) {
-    var remote = (v && typeof v.build === 'string') ? v.build.replace(/^\s+|\s+$/g, '') : '';
-    if (!remote) return;
-    if (remote === selfBuild) {
-      try { if (ss) ss.removeItem(KEY); } catch (e1) {}
-      return;
-    }
-    /* 로드 후 1.5초가 지났거나 사용자가 이미 화면을 만졌으면 자동 새로고침하지 않는다 */
-    if (Date.now() - started > 1500) return;
-    if (interacted || (window.scrollY || 0) > 0) return;
-    var ae = document.activeElement;
-    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
-    try {
-      if (typeof S !== 'undefined' && S) {
-        if (S.screen !== 'home') return;
-        if (S.drafts && Object.keys(S.drafts).length) return;
+  function check() {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      return (r && r.ok) ? r.json() : null;
+    }).then(function (v) {
+      var remote = (v && typeof v.build === 'string') ? v.build.replace(/^\s+|\s+$/g, '') : '';
+      if (!remote) return;
+      if (remote === selfBuild) {
+        try { if (ss) ss.removeItem(KEY); } catch (e1) {}
+        return;
       }
-    } catch (e2) {}
-    try {
-      if (!ss) return;
-      if (ss.getItem(KEY) === remote) return;
-      ss.setItem(KEY, remote);
-    } catch (e3) { return; }
-    location.replace(location.pathname + '?v=' + encodeURIComponent(remote) + location.hash);
-  }).catch(function () {});
+      /* 로드 후 1.5초가 지났거나 사용자가 이미 화면을 만졌으면 자동 새로고침하지 않는다 */
+      if (Date.now() - started > 1500) return;
+      if (interacted || (window.scrollY || 0) > 0) return;
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
+      try {
+        if (typeof S !== 'undefined' && S) {
+          if (S.screen !== 'home') return;
+          if (S.drafts && Object.keys(S.drafts).length) return;
+        }
+      } catch (e2) {}
+      try {
+        if (!ss) return;
+        if (ss.getItem(KEY) === remote) return;
+        ss.setItem(KEY, remote);
+      } catch (e3) { return; }
+      location.replace(location.pathname + '?v=' + encodeURIComponent(remote) + location.hash);
+    }).catch(function () {});
+  }
+  /* 페이지의 스크립트를 다 받은 뒤(load) 확인한다 — 확인이 빠르면 내려받던 스크립트가 끊길 수 있다 */
+  if (document.readyState === 'complete') check();
+  else window.addEventListener('load', check, { once: true });
 })();
 </script>
 <style>
@@ -376,14 +381,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261222T180134"></script>
-<script src="data-silgi.js?v=20261222T180134"></script>
-<script src="data-yegam.js?v=20261222T180134"></script>
-<script src="figs-1.js?v=20261222T180134"></script>
-<script src="figs-2.js?v=20261222T180134"></script>
-<script src="figs-3.js?v=20261222T180134"></script>
-<script src="figs-4.js?v=20261222T180134"></script>
-<script src="progress.js?v=20261222T180134"></script>
+<script src="data-filgi.js?v=20261222T184408"></script>
+<script src="data-silgi.js?v=20261222T184408"></script>
+<script src="data-yegam.js?v=20261222T184408"></script>
+<script src="figs-1.js?v=20261222T184408"></script>
+<script src="figs-2.js?v=20261222T184408"></script>
+<script src="figs-3.js?v=20261222T184408"></script>
+<script src="figs-4.js?v=20261222T184408"></script>
+<script src="progress.js?v=20261222T184408"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -408,6 +413,7 @@ var BOOKS = {};
 var EXPLAINS = {};
 var BUILTIN_EXPLAINS = {
   'es:2026-12-20:1': 'explain/es_2026_12_20_1.png',
+  'f:2023-1:11': 'explain/f_2023_1_11.png',
   'f:2023-1:14': 'explain/f_2023_1_14.png',
   'f:2023-1:4': 'explain/f_2023_1_4.png',
   'f:2023-2:15': 'explain/f_2023_2_15.png',
@@ -440,6 +446,7 @@ var BUILTIN_EXPLAINS = {
   'f:2025-2:6': 'explain/f_2025_2_6.png',
   's:2026-3:11': 'explain/s_2026_3_11.png'
 };
+var NOTES = {}; // 요약노트 발췌 이미지(note:<ref>) — 이 폰 미니앱 전용, 공개 동기화 제외
 var MIXES = {};
 var SEARCH_CACHE = {};
 var SEARCH_LIMIT = 300;
@@ -578,7 +585,7 @@ function buildYegam() {
 }
 
 function loadStorage() {
-  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; MIXES = {}; S.font = 'm';
+  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; NOTES = {}; MIXES = {}; S.font = 'm';
   try {
     var n = LS.length;
     for (var i = 0; i < n; i++) {
@@ -593,6 +600,9 @@ function loadStorage() {
       } else if (k.indexOf('exp:') === 0) {
         var er = k.slice(4);
         if (v && ITEMS[er]) EXPLAINS[er] = v;
+      } else if (k.indexOf('note:') === 0) {
+        var nr = k.slice(5);
+        if (v && ITEMS[nr]) NOTES[nr] = v;
       } else if (k.indexOf('p:') === 0) {
         var pr = k.slice(2);
         if (ITEMS[pr] && /^[0-4]$/.test(String(v))) PICKS[pr] = parseInt(v, 10);
@@ -621,7 +631,8 @@ function syncNowIso() {
 }
 function syncHas(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 function syncSkipKey(k) {
-  return !k || k === 'ask:last' || k === SYNC_META_KEY || k.indexOf('gh:') === 0;
+  /* note:* 요약노트 발췌는 유료 저작물이라 공개 GitHub 동기화(progress.js)에 절대 올리지 않는다 */
+  return !k || k === 'ask:last' || k === SYNC_META_KEY || k.indexOf('gh:') === 0 || k.indexOf('note:') === 0;
 }
 function syncStampMs(s) {
   if (!s) return -1;
@@ -649,7 +660,12 @@ function readSyncMeta() {
   return m;
 }
 function writeSyncMeta(m) {
-  try { LS.setItem(SYNC_META_KEY, JSON.stringify({ stamps: sortStrMap(m.stamps) })); } catch (e) {}
+  try {
+    /* sync:meta(stamps)에도 note:* 같은 동기화 제외 키는 남기지 않는다 */
+    var st = sortStrMap(m.stamps), out = {}, k;
+    for (k in st) if (syncHas(st, k) && !syncSkipKey(k)) out[k] = st[k];
+    LS.setItem(SYNC_META_KEY, JSON.stringify({ stamps: out }));
+  } catch (e) {}
 }
 function stampSyncKey(key, iso) {
   if (syncSkipKey(key)) return;
@@ -802,6 +818,7 @@ function syncInitFromRemote() {
 /* ---------- 문제 기록 초기화 ----------
    지우는 것: 채점(ref='o'/'x')·고른 보기(p:<ref>='0'~'4')·답안 초안·이어서 보기 위치.
    남기는 것: 해설 도표 연결(exp:<ref>), 도표 파일(explain/*.png), 해설 데이터,
+              요약노트 연결(note:<ref>), 요약노트 발췌(notes/*.png),
               다시 볼 문제 표시(b:<ref>), ask:*(설명 요청·모니터링·마지막 문제), pref:font, gh:토큰, sync:meta.
    지운 키는 removeItem 하지 않고 빈 값 '' + 새 stamp로 남긴다. 그래야 'GitHub에 올리기'와
    병합(같은 키는 최신 stamp 우선)에서 다른 기기의 옛 채점 기록이 되살아나지 않는다. */
@@ -1654,6 +1671,18 @@ function viewQuestion() {
       '<div class="figscroll"><img class="explain-img" src="' + esc(EXPLAINS[ref]) + '" alt="이 문제 설명 도표"></div>' +
       '<span class="fighint">도표를 옆으로 밀면 오른쪽 나머지 부분을 볼 수 있어요.</span>' +
       '<button type="button" class="figbtn" data-act="figzoom" data-label="도표 크게 보기">도표 크게 보기</button>' +
+      '</figure>' +
+      '</section>';
+  }
+
+  if (NOTES[ref]) {
+    /* 유료 요약노트 발췌 — 이 폰 미니앱 전용(localStorage note:<ref>), 공개 사이트에는 올리지 않는다 */
+    html += '<section class="explainbox" id="notebox" aria-label="요약노트 해당 부분"' + boxHidden + '>' +
+      '<div class="explain-title">요약노트 해당 부분</div>' +
+      '<figure class="fig explainfig" data-w="1080">' +
+      '<div class="figscroll"><img class="explain-img" src="' + esc(NOTES[ref]) + '" alt="요약노트 해당 부분"></div>' +
+      '<span class="fighint">요약노트를 옆으로 밀면 오른쪽 나머지 부분을 볼 수 있어요.</span>' +
+      '<button type="button" class="figbtn" data-act="figzoom" data-label="요약노트 크게 보기">요약노트 크게 보기</button>' +
       '</figure>' +
       '</section>';
   }
@@ -2565,6 +2594,9 @@ function applyReveal(doScroll) {
   /* 해설 도표도 해설 텍스트와 같이 채점·정답 공개 뒤에만 보인다(채점 전에는 hidden) */
   var xb = document.getElementById('explainbox');
   if (xb) xb.hidden = !S.revealed;
+  /* 요약노트 발췌도 해설 도표와 같이 채점·정답 공개 뒤에만 보인다 */
+  var nb = document.getElementById('notebox');
+  if (nb) nb.hidden = !S.revealed;
   if (it.exam === 'f') {
     var correct = '①②③④'.indexOf(it.answer);
     var opts = document.querySelectorAll('.opt');
