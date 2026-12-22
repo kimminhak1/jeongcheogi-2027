@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261223T004004";
+window.BUILD_ID = "20261223T005853";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -426,19 +426,6 @@ body.has-updbar .topbar { top: var(--updbar-h, 44px); }
 .resetcancel { background: var(--fill); color: var(--text); }
 .resetok { background: var(--red-solid); color: #FFFFFF; }
 /* ---------- 문제 기록 초기화 끝 ---------- */
-/* ---------- 폰 미니앱: 모니터링 스위치 ---------- */
-.monrow { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; margin-top: 12px; padding: 10px 14px; border: 0; border-radius: 14px; background: var(--fill); color: var(--text); text-align: left; cursor: pointer; transition: transform .12s ease-out; }
-.monrow:active { transform: scale(.98); }
-.monrow:disabled { opacity: .45; cursor: default; }
-.montrack { position: relative; flex: none; width: 62px; height: 36px; border-radius: 999px; background: var(--faint); transition: background .15s ease-out; }
-.monrow.on .montrack { background: var(--green-solid); }
-.monknob { position: absolute; top: 3px; left: 3px; width: 30px; height: 30px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .15s ease-out; }
-.monrow.on .monknob { transform: translateX(26px); }
-.montext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.monstate { font-size: 1rem; font-weight: 800; line-height: 1.3; }
-.monsub { font-size: .82rem; color: var(--quiet); line-height: 1.4; }
-.monoff { margin: 10px 0 0; font-size: .84rem; font-weight: 700; color: var(--red); line-height: 1.5; }
-/* ---------- 폰 미니앱: 모니터링 스위치 끝 ---------- */
 .fineprint { margin-top: 22px; font-size: .8rem; color: var(--quiet); line-height: 1.6; }
 .fineprint p + p { margin-top: 4px; }
 @media (min-width: 700px) {
@@ -640,14 +627,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261223T004004"></script>
-<script src="data-silgi.js?v=20261223T004004"></script>
-<script src="data-yegam.js?v=20261223T004004"></script>
-<script src="figs-1.js?v=20261223T004004"></script>
-<script src="figs-2.js?v=20261223T004004"></script>
-<script src="figs-3.js?v=20261223T004004"></script>
-<script src="figs-4.js?v=20261223T004004"></script>
-<script src="progress.js?v=20261223T004004"></script>
+<script src="data-filgi.js?v=20261223T005853"></script>
+<script src="data-silgi.js?v=20261223T005853"></script>
+<script src="data-yegam.js?v=20261223T005853"></script>
+<script src="figs-1.js?v=20261223T005853"></script>
+<script src="figs-2.js?v=20261223T005853"></script>
+<script src="figs-3.js?v=20261223T005853"></script>
+<script src="figs-4.js?v=20261223T005853"></script>
+<script src="progress.js?v=20261223T005853"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -1372,106 +1359,6 @@ function updAfterBack() {
 }
 /* ---------- 새 업데이트 알림 바 + 폰 미니앱 업데이트 확인 끝 ---------- */
 
-/* ---------- 폰 미니앱: 모니터링 스위치(ask:monitor) ---------- */
-var MONITOR_KEY = 'ask:monitor';
-var MON_MSG = '', MON_ERR = false, MON_BUSY = false;
-function monitorParse(raw) {
-  var out = { on: false, since: '', by: '' };
-  if (!raw) return out;
-  try {
-    var o = JSON.parse(String(raw));
-    if (o && typeof o === 'object') {
-      out.on = o.on === true;
-      out.since = typeof o.since === 'string' ? o.since : '';
-      out.by = typeof o.by === 'string' ? o.by : '';
-    }
-  } catch (e) {}
-  return out;
-}
-function monitorRaw() {
-  try { return LS.getItem(MONITOR_KEY); } catch (e) { return null; }
-}
-function monitorState() { return monitorParse(monitorRaw()); }
-function monitorNowKstIso() {
-  function p2(n) { return (n < 10 ? '0' : '') + n; }
-  var k = new Date(Date.now() + 9 * 3600 * 1000);
-  return k.getUTCFullYear() + '-' + p2(k.getUTCMonth() + 1) + '-' + p2(k.getUTCDate()) +
-    'T' + p2(k.getUTCHours()) + ':' + p2(k.getUTCMinutes()) + ':' + p2(k.getUTCSeconds()) + '+09:00';
-}
-/* ISO 시각을 KST ‘HH:MM’(오늘이 아니면 ‘M월 D일 HH:MM’)으로 보여 준다 */
-function monitorTimeLabel(iso) {
-  var t = Date.parse(String(iso || ''));
-  if (isNaN(t)) return '';
-  function p2(n) { return (n < 10 ? '0' : '') + n; }
-  var k = new Date(t + 9 * 3600 * 1000);
-  var now = new Date(Date.now() + 9 * 3600 * 1000);
-  var hm = p2(k.getUTCHours()) + ':' + p2(k.getUTCMinutes());
-  if (k.getUTCFullYear() === now.getUTCFullYear() && k.getUTCMonth() === now.getUTCMonth() && k.getUTCDate() === now.getUTCDate()) return hm;
-  return (k.getUTCMonth() + 1) + '월 ' + k.getUTCDate() + '일 ' + hm;
-}
-/* 마지막 확인 시각 = 이 스위치 값이 마지막으로 GitHub에 확인·반영된 시각(sync:meta stamp), 없으면 값의 since */
-function monitorLastIso() {
-  var stamp = (readSyncMeta().stamps || {})[MONITOR_KEY] || '';
-  return stamp || monitorState().since || '';
-}
-function monitorSectionHtml() {
-  var st = monitorState();
-  var lastLabel = monitorTimeLabel(monitorLastIso());
-  var busy = MON_BUSY || S.ghBusy;
-  var h = '<section class="setting" id="monitorsec"><div class="setting-title">설명 요청 모니터링</div>';
-  h += '<p class="setting-note">켜 두면 피클이 5분마다 GitHub를 확인해, PC에서 남긴 ‘피클에게 이 문제 설명 듣기’ 요청을 찾아 도표를 만들어 보내요.</p>';
-  h += '<button type="button" class="monrow' + (st.on ? ' on' : '') + '" data-act="monitortoggle" role="switch" aria-checked="' + (st.on ? 'true' : 'false') + '"' + (busy ? ' disabled' : '') + '>' +
-    '<span class="montrack" aria-hidden="true"><span class="monknob"></span></span>' +
-    '<span class="montext"><span class="monstate">' + (st.on ? '모니터링 켜짐' : '모니터링 꺼짐') + '</span>' +
-    '<span class="monsub">' + (lastLabel ? ('마지막 확인 ' + esc(lastLabel)) : '마지막 확인 기록 없음') + '</span></span></button>';
-  if (!st.on) h += '<p class="monoff">모니터링이 꺼져 있어 요청이 처리되지 않습니다</p>';
-  if (MON_MSG) h += '<p class="ghmsg' + (MON_ERR ? ' err' : '') + '" role="status">' + esc(MON_MSG) + '</p>';
-  h += '</section>';
-  return h;
-}
-function monitorToggle() {
-  if (MON_BUSY || S.ghBusy) return;
-  var tk = phoneGhToken();
-  if (!tk) {
-    MON_MSG = '먼저 아래 GitHub 토큰을 넣고 ‘연결’을 눌러 주세요.';
-    MON_ERR = true; render();
-    var focused = document.getElementById('ghtoken');
-    if (focused && focused.focus) { try { focused.focus(); } catch (e) {} }
-    return;
-  }
-  var prevRaw = null, prevMeta = null;
-  try { prevRaw = LS.getItem(MONITOR_KEY); prevMeta = LS.getItem(SYNC_META_KEY); } catch (e0) {}
-  var nextOn = !monitorState().on;
-  var nextRaw = JSON.stringify({ on: nextOn, since: monitorNowKstIso(), by: 'phone' });
-  try { LS.setItem(MONITOR_KEY, nextRaw); } catch (e1) {
-    MON_MSG = '모니터링 상태를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
-    MON_ERR = true; render();
-    return;
-  }
-  stampSyncKey(MONITOR_KEY, syncNowIso());
-  MON_BUSY = true; MON_ERR = false;
-  MON_MSG = nextOn ? '모니터링을 켜는 중이에요…' : '모니터링을 끄는 중이에요…';
-  render();
-  /* 별도의 ‘GitHub에 올리기’ 없이 바로 api/sync로 GitHub에 반영한다 */
-  phoneGhUpload({ fromMonitor: true }).then(function (res) {
-    MON_BUSY = false;
-    if (res && res.ok) {
-      MON_ERR = false;
-      MON_MSG = (nextOn ? '모니터링을 켰어요' : '모니터링을 껐어요') + ' · GitHub에 반영됨 · ' + monitorTimeLabel(res.updated || syncNowIso());
-    } else {
-      /* 반영하지 못했으면 켜고 끈 값을 되돌려 화면이 GitHub 상태와 어긋나지 않게 한다 */
-      try {
-        if (prevRaw == null) LS.removeItem(MONITOR_KEY); else LS.setItem(MONITOR_KEY, prevRaw);
-        if (prevMeta == null) LS.removeItem(SYNC_META_KEY); else LS.setItem(SYNC_META_KEY, prevMeta);
-      } catch (e2) {}
-      MON_ERR = true;
-      MON_MSG = (res && res.busy) ? '지금 GitHub에 올리는 중이에요. 잠시 뒤 다시 눌러 주세요.'
-        : ('바꾸지 못했어요 — ' + ((res && res.reason) || phoneGhErrText(0)));
-    }
-    render();
-  });
-}
-
 /* ---------- search ---------- */
 function haystack(exam, ref) {
   var it = ITEMS[ref];
@@ -1952,7 +1839,6 @@ function viewHome() {
   html += '<section class="setting"><div class="setting-title">글씨 크기</div><div class="seg" role="group" aria-label="글씨 크기">' +
     fontBtn('s', '보통') + fontBtn('m', '크게') + fontBtn('l', '아주 크게') + '</div></section>';
   html += ghSectionHtml();
-  html += monitorSectionHtml(); // 설명 요청 모니터링(폰 미니앱 전용)
   html += resetSectionHtml(); // 문제 기록 초기화
   html += '<div class="fineprint">' +
     '<p>• 필기: 2023년 1회 ~ 2026년 3회, 12회차 1,125문항 (2026년 3회는 복원된 25문항)</p>' +
@@ -2553,7 +2439,7 @@ function ghPutBranch(tk, branch, sha, body, message) {
 function ghBuildSnapshot(local, remotes) {
   /* 최종본 스냅샷: 이 브라우저의 풀이 기록을 그대로 쓴다(원격 풀이 기록과 합치지 않는다).
      - ask:web 대기열은 부르기 전에 askWebPreMergeAll로 합집합을 맞춰 둔 local.values['ask:web']을 쓴다.
-     - 이 브라우저에 없는 ask:* 키(예: 폰의 ask:monitor)는 가장 최근 원격 스냅샷에서 이어받는다. */
+     - 이 브라우저에 없는 ask:* 키는 가장 최근 원격 스냅샷에서 이어받는다. */
   var vals = {}, sts = {}, k;
   var lv = (local && local.values) || {}, ls = (local && local.stamps) || {};
   for (k in lv) if (syncHas(lv, k) && !syncSkipKey(k)) {
@@ -2739,114 +2625,6 @@ function ghB64Decode(b64) {
   var bytes = new Uint8Array(bin.length);
   for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new TextDecoder('utf-8').decode(bytes);
-}
-
-/* ---------- PC 웹: 설명 요청 모니터링 스위치(ask:monitor) ----------
-   폰 미니앱의 모니터링 UI·파서(monitorSectionHtml·monitorState·monitorTimeLabel…)는 그대로 쓰고,
-   웹 빌드에서는 아래 함수 선언이 위의 폰 함수(monitorRaw·monitorLastIso·monitorToggle)를 덮어쓴다.
-   - 초기 상태: GitHub Pages progress.js의 values["ask:monitor"] 값(이 브라우저에서 바꾼 값이 stamp상 더 새로우면 그 값).
-   - 토글: localStorage ask:monitor({"on":..,"since":..+09:00,"by":"web"})와 sync:meta stamp를 갱신하고,
-     GitHub 토큰이 있으면 곧바로 ghUpload(quiet)로 main·gh-pages에 올린다. 토큰이 없으면 로컬에만 저장하고 안내한다. */
-var WEB_MON = { remoteRaw: null, remoteStamp: '' };
-function webMonCaptureRemote(P) {
-  try {
-    if (!P || typeof P !== 'object' || !P.values || typeof P.values !== 'object') return false;
-    var v = P.values[MONITOR_KEY];
-    if (v == null) return false;
-    var st = (P.stamps && P.stamps[MONITOR_KEY]) || '';
-    if (syncStampMs(st) >= syncStampMs(WEB_MON.remoteStamp)) {
-      WEB_MON.remoteRaw = String(v);
-      WEB_MON.remoteStamp = st;
-      return true;
-    }
-  } catch (e) {}
-  return false;
-}
-function webMonRemote() {
-  /* 페이지에 실린 progress.js(window.REMOTE_PROGRESS)와 그 뒤 새로 받아온 progress.js 중 최신 */
-  try {
-    var P = window.REMOTE_PROGRESS;
-    if (P && typeof P === 'object' && P.values && P.values[MONITOR_KEY] != null) {
-      var st = (P.stamps && P.stamps[MONITOR_KEY]) || '';
-      if (WEB_MON.remoteRaw == null || syncStampMs(st) > syncStampMs(WEB_MON.remoteStamp)) {
-        WEB_MON.remoteRaw = String(P.values[MONITOR_KEY]);
-        WEB_MON.remoteStamp = st;
-      }
-    }
-  } catch (e) {}
-  return WEB_MON;
-}
-function webMonLocal() {
-  var raw = null, stamp = '';
-  try { raw = LS.getItem(MONITOR_KEY); } catch (e) {}
-  try { stamp = (readSyncMeta().stamps || {})[MONITOR_KEY] || ''; } catch (e2) {}
-  return { raw: raw, stamp: stamp };
-}
-function monitorRaw() {
-  var R = webMonRemote();
-  var L = webMonLocal();
-  if (L.raw == null) return R.remoteRaw;
-  if (R.remoteRaw == null) return L.raw;
-  /* 원격 progress.js 값의 stamp가 이 브라우저 값보다 새로울 때만 원격을 쓴다 */
-  return (syncStampMs(R.remoteStamp) > syncStampMs(L.stamp)) ? R.remoteRaw : L.raw;
-}
-function monitorLastIso() {
-  var R = webMonRemote();
-  var L = webMonLocal();
-  var best = (syncStampMs(R.remoteStamp) > syncStampMs(L.stamp)) ? R.remoteStamp : L.stamp;
-  return best || monitorState().since || '';
-}
-function webMonAdoptRemote(P) {
-  /* 새로 받은 progress.js의 ask:monitor가 이 브라우저 값보다 새로우면 로컬에 반영한다 */
-  var beforeOn = monitorState().on, beforeRaw = monitorRaw();
-  if (!webMonCaptureRemote(P)) return false;
-  var R = WEB_MON, L = webMonLocal();
-  if (R.remoteRaw != null && syncStampMs(R.remoteStamp) > syncStampMs(L.stamp)) {
-    try { LS.setItem(MONITOR_KEY, R.remoteRaw); } catch (e) {}
-    if (R.remoteStamp) { try { stampSyncKey(MONITOR_KEY, R.remoteStamp); } catch (e2) {} }
-  }
-  return monitorState().on !== beforeOn || monitorRaw() !== beforeRaw;
-}
-function monitorToggle() {
-  if (MON_BUSY || S.ghBusy) return;
-  var prevRaw = null, prevMeta = null;
-  try { prevRaw = LS.getItem(MONITOR_KEY); prevMeta = LS.getItem(SYNC_META_KEY); } catch (e0) {}
-  var nextOn = !monitorState().on;
-  var nextRaw = JSON.stringify({ on: nextOn, since: monitorNowKstIso(), by: 'web' });
-  try { LS.setItem(MONITOR_KEY, nextRaw); } catch (e1) {
-    MON_MSG = '모니터링 상태를 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
-    MON_ERR = true; render();
-    return;
-  }
-  stampSyncKey(MONITOR_KEY, syncNowIso());
-  MON_ERR = false;
-  if (!ghToken()) {
-    /* 토큰이 없으면 이 브라우저에만 저장하고 안내 문구만 보여 준다 */
-    MON_MSG = (nextOn ? '모니터링을 켰어요' : '모니터링을 껐어요') +
-      ' · 이 브라우저에만 저장했어요. GitHub에 반영하려면 홈의 ‘GitHub 기록 동기화’에서 토큰을 연결해 주세요.';
-    render();
-    return;
-  }
-  MON_BUSY = true;
-  MON_MSG = nextOn ? '모니터링을 켜는 중이에요…' : '모니터링을 끄는 중이에요…';
-  render();
-  /* 별도의 ‘GitHub에 올리기’ 없이 바로 ghUpload로 GitHub에 반영한다 */
-  ghUpload({ quiet: true, done: function (res) {
-    MON_BUSY = false;
-    if (res && res.ok) {
-      MON_ERR = false;
-      MON_MSG = (nextOn ? '모니터링을 켰어요' : '모니터링을 껐어요') + ' · GitHub에 반영됨 · ' + monitorTimeLabel(res.updated || syncNowIso());
-    } else {
-      /* 반영하지 못했으면 켜고 끈 값을 되돌려 화면이 GitHub 상태와 어긋나지 않게 한다 */
-      try {
-        if (prevRaw == null) LS.removeItem(MONITOR_KEY); else LS.setItem(MONITOR_KEY, prevRaw);
-        if (prevMeta == null) LS.removeItem(SYNC_META_KEY); else LS.setItem(SYNC_META_KEY, prevMeta);
-      } catch (e2) {}
-      MON_ERR = true;
-      MON_MSG = '바꾸지 못했어요 — ' + ((res && (res.partial || res.reason)) ? (res.partial || res.reason) : ghErrText(0)) + ' · 잠시 뒤 다시 눌러 주세요.';
-    }
-    render();
-  }});
 }
 
 /* ---------- PC 웹: '피클에게 이 문제 설명 듣기' → ask:web 대기열 ----------
@@ -3091,9 +2869,6 @@ function webAskSyncUi() {
 (function () {
   var baseApplyRemote = syncApplyRemote;
   syncApplyRemote = function (P) {
-    /* 새 progress.js의 ask:monitor가 이 브라우저 값보다 새로우면 먼저 반영한다 */
-    var monChanged = false;
-    try { monChanged = webMonAdoptRemote(P); } catch (eM) {}
     var r = baseApplyRemote(P);
     try {
       if (P && typeof P === 'object' && P.values && typeof P.values === 'object') {
@@ -3113,7 +2888,6 @@ function webAskSyncUi() {
         }
       }
     } catch (e1) {}
-    try { if (monChanged) render(); } catch (eR) {}
     try { webAskSyncUi(); } catch (e2) {}
     return r;
   };
@@ -3494,8 +3268,6 @@ function onClick(e) {
     ghDisconnect();
   } else if (act === 'ghupload') {
     ghUpload();
-  } else if (act === 'monitortoggle') {
-    monitorToggle();
   } else if (act === 'figzoom') {
     toggleFigZoom(el);
   } else if (act === 'font') {
