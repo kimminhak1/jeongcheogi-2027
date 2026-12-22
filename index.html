@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261222T205812";
+window.BUILD_ID = "20261222T221957";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -15,9 +15,9 @@ window.BUILD_ID = "20261222T205812";
        · 문제를 풀거나 목록·메뉴를 보고 있을 때: 강제로 새로 고치지 않고 위쪽에 얇은 알림 바('지금 반영' / '나중에')만 띄운다.
        · 뒤로가기(goBack) 때: 미채점 초안이 없으면 ?v= 주소로 자동으로 새로 연다.
      - (B) version.json은 그대로인데 progress.js의 updated가 더 새로우면(폰의 'GitHub에 올리기'로 기록만 갱신):
-       · 페이지 이동 없이 받아온 progress.js를 syncApplyRemote로 병합하고 화면을 다시 그린다(캐시·리로드 루프 없음).
-       · 처음 열 때와 홈·무입력·스크롤 없음·초안 없음이면 자동 반영, 아니면 알림 바만('지금 반영' → 병합·다시 그리기).
-       · 뒤로가기(goBack) 때: 알림 바 없이 바로 병합·다시 그린다.
+       · 페이지 이동 없이 받아온 progress.js를 최종본 규칙(syncApplyRemote: 통째로 교체)으로 반영하고 화면을 다시 그린다(캐시·리로드 루프 없음).
+       · 처음 열 때와 홈·무입력·스크롤 없음·초안 없음이면 자동 반영, 아니면 알림 바만('지금 반영' → 교체·다시 그리기).
+       · 뒤로가기(goBack) 때: 알림 바 없이 바로 교체·다시 그린다.
      - '나중에'는 같은 (build, updated) 조합이면 닫힌 상태를 유지하고, 새 build 또는 더 새 updated가 오면 다시 띄운다.
      (build_pages.py가 심음. 폰 미니앱 원본에는 없음) */
   var started = Date.now();
@@ -43,15 +43,33 @@ window.BUILD_ID = "20261222T205812";
   var selfUpdatedInit = false;
   var lastRemoteUpdated = null;
 
+  function metaUpdated() {
+    /* 이 브라우저가 마지막으로 반영하거나 GitHub에 올린 progress.js의 updated(sync:meta.updated) */
+    try {
+      var raw = window.localStorage ? window.localStorage.getItem('sync:meta') : null;
+      if (!raw) return '';
+      var m = JSON.parse(raw);
+      return (m && typeof m.updated === 'string') ? m.updated : '';
+    } catch (e00) { return ''; }
+  }
+  function pickNewerUpdated(a, b) {
+    if (!a) return b || '';
+    if (!b) return a;
+    var ta = Date.parse(a), tb = Date.parse(b);
+    if (!isNaN(ta) && !isNaN(tb)) return ta >= tb ? a : b;
+    return a;
+  }
   function captureInitialUpdated() {
-    /* 페이지가 처음 읽은 progress.js(window.REMOTE_PROGRESS.updated)를 기준값으로 잡는다 */
+    /* 기준값 = 페이지가 처음 읽은 progress.js(window.REMOTE_PROGRESS.updated)와
+       이 브라우저가 마지막으로 반영/올린 시각(sync:meta.updated) 중 더 새로운 것 */
     if (selfUpdatedInit) return;
     try {
-      if (window.REMOTE_PROGRESS && typeof window.REMOTE_PROGRESS === 'object') {
-        if (typeof window.REMOTE_PROGRESS.updated === 'string') {
-          selfUpdated = window.REMOTE_PROGRESS.updated;
-          selfUpdatedInit = true;
-        }
+      var hasW = !!(window.REMOTE_PROGRESS && typeof window.REMOTE_PROGRESS === 'object');
+      var wu = (hasW && typeof window.REMOTE_PROGRESS.updated === 'string') ? window.REMOTE_PROGRESS.updated : '';
+      var mu = metaUpdated();
+      if (hasW || mu) {
+        selfUpdated = pickNewerUpdated(wu, mu);
+        selfUpdatedInit = true;
       } else if (document.readyState === 'complete') {
         selfUpdatedInit = true;
       }
@@ -118,7 +136,7 @@ window.BUILD_ID = "20261222T205812";
       return true;
     } catch (e5) { return false; }
   }
-  /* 새 progress.js를 페이지 이동 없이 지금 기록에 병합하고 현재 화면을 다시 그린다(초안은 S.drafts에 그대로 남는다) */
+  /* 새 progress.js를 페이지 이동 없이 지금 기록에 반영(최종본 규칙: 통째로 교체)하고 현재 화면을 다시 그린다(초안은 S.drafts에 그대로 남는다) */
   function applyRecord(rec) {
     if (!rec) return false;
     if (rec.updated) selfUpdated = rec.updated;
@@ -147,7 +165,7 @@ window.BUILD_ID = "20261222T205812";
     if (dismissedKey === key) return;
     if (typeof window.updBarShow !== 'function') return;
     window.updBarShow(function () {
-      /* '지금 반영': 새 빌드면 시도 기록을 남기고 최신 ?v= 주소로 새로 열고, 새 기록만이면 병합·다시 그리기 */
+      /* '지금 반영': 새 빌드면 시도 기록을 남기고 최신 ?v= 주소로 새로 열고, 새 기록만이면 최종본으로 교체·다시 그리기 */
       if (pendingBuild) {
         try { if (ss) ss.setItem(KEY, pendingBuild); } catch (e8) {}
         location.replace(reloadUrl(pendingBuild));
@@ -184,7 +202,7 @@ window.BUILD_ID = "20261222T205812";
       return;
     }
     if (reason === 'back') {
-      /* 뒤로가기: 새 기록은 알림 바 없이 바로 병합·다시 그리기, 새 빌드는 미채점 초안이 없을 때만 새로 열기 */
+      /* 뒤로가기: 새 기록은 알림 바 없이 바로 최종본 교체·다시 그리기, 새 빌드는 미채점 초안이 없을 때만 새로 열기 */
       if (pendingBuild) {
         if (!hasPendingDraft() && reloadTo(pendingBuild)) return;
         showBar();
@@ -229,7 +247,17 @@ window.BUILD_ID = "20261222T205812";
         var rec = null;
         if (P && typeof P === 'object' && typeof P.updated === 'string') {
           lastRemoteUpdated = P.updated;
-          if (isNewerUpdated(P.updated, selfUpdated)) rec = { updated: P.updated, P: P };
+          if (isNewerUpdated(P.updated, selfUpdated)) {
+            var differs = true;
+            try { differs = (typeof window.syncSnapshotChanges === 'function') ? window.syncSnapshotChanges(P) : true; } catch (e12) {}
+            if (!differs) {
+              /* 내용은 이미 같음: 알림 없이 최종본 시각·stamp만 반영해 둔다 */
+              try { if (typeof window.syncApplyRemote === 'function') window.syncApplyRemote(P); } catch (e13) {}
+              selfUpdated = P.updated; selfUpdatedInit = true;
+            } else {
+              rec = { updated: P.updated, P: P };
+            }
+          }
         }
         handle(remote, rec, reason);
       }).catch(function () { checking = false; });
@@ -249,6 +277,13 @@ window.BUILD_ID = "20261222T205812";
       return;
     }
     if (Date.now() - lastCheck >= BACK_GAP) check('back');
+  };
+  /* GitHub에 올리기 성공: 방금 올린 스냅샷(updated)을 이 페이지의 기준값으로 삼는다(같은 내용으로 알림 바가 뜨지 않게) */
+  window.__pcAfterUpload = function (u) {
+    if (u) { selfUpdated = String(u); selfUpdatedInit = true; }
+    pendingRecord = null;
+    if (u) lastRemoteUpdated = String(u);
+    hideBar();
   };
   /* 페이지의 스크립트를 다 받은 뒤(load) 확인한다 — 확인이 빠르면 내려받던 스크립트가 끊길 수 있다 */
   if (document.readyState === 'complete') check('load');
@@ -592,14 +627,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261222T205812"></script>
-<script src="data-silgi.js?v=20261222T205812"></script>
-<script src="data-yegam.js?v=20261222T205812"></script>
-<script src="figs-1.js?v=20261222T205812"></script>
-<script src="figs-2.js?v=20261222T205812"></script>
-<script src="figs-3.js?v=20261222T205812"></script>
-<script src="figs-4.js?v=20261222T205812"></script>
-<script src="progress.js?v=20261222T205812"></script>
+<script src="data-filgi.js?v=20261222T221957"></script>
+<script src="data-silgi.js?v=20261222T221957"></script>
+<script src="data-yegam.js?v=20261222T221957"></script>
+<script src="figs-1.js?v=20261222T221957"></script>
+<script src="figs-2.js?v=20261222T221957"></script>
+<script src="figs-3.js?v=20261222T221957"></script>
+<script src="figs-4.js?v=20261222T221957"></script>
+<script src="progress.js?v=20261222T221957"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -869,14 +904,18 @@ function readSyncMeta() {
   try { m = JSON.parse(LS.getItem(SYNC_META_KEY) || 'null'); } catch (e) { m = null; }
   if (!m || typeof m !== 'object') m = {};
   if (!m.stamps || typeof m.stamps !== 'object') m.stamps = {};
+  if (typeof m.updated !== 'string') m.updated = '';
   return m;
 }
 function writeSyncMeta(m) {
   try {
-    /* sync:meta(stamps)에도 note:* 같은 동기화 제외 키는 남기지 않는다 */
+    /* sync:meta(stamps)에도 note:* 같은 동기화 제외 키는 남기지 않는다.
+       updated = 이 기기가 마지막으로 반영하거나 GitHub에 올린 progress.js의 updated(최종본 시각). */
     var st = sortStrMap(m.stamps), out = {}, k;
     for (k in st) if (syncHas(st, k) && !syncSkipKey(k)) out[k] = st[k];
-    LS.setItem(SYNC_META_KEY, JSON.stringify({ stamps: out }));
+    var obj = { stamps: out };
+    if (m.updated) obj.updated = String(m.updated);
+    LS.setItem(SYNC_META_KEY, JSON.stringify(obj));
   } catch (e) {}
 }
 function stampSyncKey(key, iso) {
@@ -896,69 +935,90 @@ function localSyncValues() {
   } catch (e) {}
   return out;
 }
-/* 원격·로컬 기록을 합친다. 키는 합집합, 같은 키의 값이 다르면 stamp가 더 새로운 쪽을 쓴다.
-   stamp가 같거나 둘 다 없으면 빈 값 ''(문제 초기화 같은 삭제 표시)이 이기고, 그 밖에는 값이 큰 쪽으로 정해 어느 쪽에서 합쳐도 결과가 같다. */
-function syncTieLocal(lval, rval) {
-  if (lval === '' && rval !== '') return true;
-  if (rval === '' && lval !== '') return false;
-  return lval >= rval;
+/* ---------- 최종본 덮어쓰기 규칙 ----------
+   'GitHub에 올리기'를 누른 스냅샷이 무조건 최종본이다. 받는 쪽은 원격 progress.js의 updated가
+   이 기기가 마지막으로 반영/올린 시각(sync:meta.updated)보다 새로우면 키별 병합 없이 로컬 풀이 기록을
+   원격 스냅샷으로 통째로 교체한다(예전의 키별 합집합 병합은 없앴다). */
+function syncAppliedUpdated() { return readSyncMeta().updated || ''; }
+/* 이 기기가 원격 스냅샷을 그대로 반영했거나 그 스냅샷을 GitHub에 올렸을 때 최종본 시각을 남긴다 */
+function syncMarkApplied(iso) {
+  if (!iso) return;
+  var m = readSyncMeta();
+  m.updated = String(iso);
+  writeSyncMeta(m);
 }
-function syncMergeProgress(remote, local) {
-  var rv = (remote && remote.values) || {}, rs = (remote && remote.stamps) || {};
-  var lv = (local && local.values) || {}, ls = (local && local.stamps) || {};
-  var seen = {}, k;
-  for (k in rv) if (syncHas(rv, k) && !syncSkipKey(k)) seen[k] = 1;
-  for (k in lv) if (syncHas(lv, k) && !syncSkipKey(k)) seen[k] = 1;
-  var values = {}, stamps = {}, conflicts = 0, localWins = 0, remoteWins = 0;
-  for (k in seen) {
-    var inR = syncHas(rv, k), inL = syncHas(lv, k);
-    var rval = inR ? String(rv[k]) : '', lval = inL ? String(lv[k]) : '';
-    var rst = inR && rs[k] ? String(rs[k]) : '', lst = inL && ls[k] ? String(ls[k]) : '';
-    if (inR && !inL) {
-      values[k] = rval; if (rst) stamps[k] = rst;
-    } else if (!inR && inL) {
-      values[k] = lval; if (lst) stamps[k] = lst;
-    } else if (rval === lval) {
-      values[k] = rval;
-      var mx = syncStampMs(rst) >= syncStampMs(lst) ? rst : lst;
-      if (mx) stamps[k] = mx;
-    } else {
-      conflicts++;
-      var tmR = syncStampMs(rst), tmL = syncStampMs(lst), useLocal;
-      if (tmR < 0 && tmL < 0) useLocal = syncTieLocal(lval, rval);
-      else if (tmR < 0) useLocal = true;
-      else if (tmL < 0) useLocal = false;
-      else useLocal = tmL > tmR ? true : (tmL < tmR ? false : syncTieLocal(lval, rval));
-      if (useLocal) {
-        values[k] = lval; localWins++;
-        if (lst) stamps[k] = lst; else if (rst) stamps[k] = rst;
-      } else {
-        values[k] = rval; remoteWins++;
-        if (rst) stamps[k] = rst; else if (lst) stamps[k] = lst;
-      }
-    }
-  }
-  return { values: values, stamps: stamps, conflicts: conflicts, localWins: localWins, remoteWins: remoteWins };
+/* 원격 updated가 이 기기의 마지막 반영/올린 시각보다 더 새로운가 */
+function syncUpdatedNewer(remoteUpdated, lastUpdated) {
+  if (!remoteUpdated) return false;
+  if (!lastUpdated) return true;
+  if (remoteUpdated === lastUpdated) return false;
+  var tr = syncStampMs(remoteUpdated), tl = syncStampMs(lastUpdated);
+  if (tr >= 0 && tl >= 0) return tr > tl;
+  return true; /* 시각 비교가 안 되면 값이 다르므로 새 최종본으로 본다 */
 }
-function syncSaveMerged(m) {
-  var changed = 0, k, vals = (m && m.values) || {};
-  for (k in vals) if (syncHas(vals, k)) {
-    var v = String(vals[k]), cur = null;
-    try { cur = LS.getItem(k); } catch (e) {}
-    if (cur !== v) { try { LS.setItem(k, v); } catch (e2) {} changed++; }
+/* 새 최종본 updated: 지금 시각보다, 기존 updated 중 가장 늦은 시각보다도 반드시 더 새 시각 */
+function syncNextUpdated(existing) {
+  var ms = Date.now();
+  for (var i = 0; i < (existing || []).length; i++) {
+    var t = syncStampMs(existing[i]);
+    if (t >= ms) ms = t + 1;
   }
-  var meta = readSyncMeta();
-  var next = sortStrMap((m && m.stamps) || {});
-  if (!sameStrMap(meta.stamps, next)) { meta.stamps = next; writeSyncMeta(meta); }
+  try { return new Date(ms).toISOString(); } catch (e) { return syncNowIso(); }
+}
+/* 스냅샷으로 통째로 바꾸는 키 = 풀이 기록(채점 f:/s:/ef:/es:, 고른 보기 p:, 다시 볼 문제 b:,
+   도표 연결 exp:, 목록 섞기 시드 mix:). 기기 전용·공용 아닌 키(pref:font, gh:*, note:*, ask:*,
+   skip_key 대상)는 건드리지 않는다. */
+function syncReplaceKey(k) {
+  if (!k || syncSkipKey(k)) return false;
+  if (k.indexOf('f:') === 0 || k.indexOf('s:') === 0 || k.indexOf('ef:') === 0 || k.indexOf('es:') === 0) return true;
+  if (k.indexOf('p:') === 0 || k.indexOf('b:') === 0 || k.indexOf('exp:') === 0 || k.indexOf('mix:') === 0) return true;
+  return false;
+}
+/* 원격 progress.js 스냅샷(최종본)으로 로컬 풀이 기록을 통째로 교체한다.
+   - 원격에 없는 로컬 풀이 기록 키는 지우고, 원격에 있는 키는 그 값 그대로 쓴다(빈 값 '' tombstone 포함).
+   - sync:meta의 기록 키 stamp는 원격 것으로 바꾸고, 나머지 키(pref:font·ask:* 등)의 stamp는 그대로 둔다.
+   - 마지막 반영 시각(sync:meta.updated)을 원격 updated로 올린다. */
+function syncReplaceRecords(P, remoteUpdated) {
+  var rv = (P && P.values && typeof P.values === 'object') ? P.values : {};
+  var rs = (P && P.stamps && typeof P.stamps === 'object') ? P.stamps : {};
+  var local = localSyncValues();
+  var changed = 0, k, cur, v;
+  for (k in local) if (syncHas(local, k) && syncReplaceKey(k) && !syncHas(rv, k)) {
+    try { LS.removeItem(k); } catch (e) {}
+    changed++;
+  }
+  for (k in rv) if (syncHas(rv, k) && syncReplaceKey(k)) {
+    v = String(rv[k]);
+    cur = null;
+    try { cur = LS.getItem(k); } catch (e2) {}
+    if (cur !== v) { try { LS.setItem(k, v); } catch (e3) {} changed++; }
+  }
+  var meta = readSyncMeta(), next = {}, old = meta.stamps || {};
+  for (k in old) if (syncHas(old, k) && !syncReplaceKey(k) && !syncSkipKey(k)) next[k] = String(old[k]);
+  for (k in rv) if (syncHas(rv, k) && syncReplaceKey(k) && rs[k]) next[k] = String(rs[k]);
+  meta.stamps = next;
+  if (remoteUpdated) meta.updated = String(remoteUpdated);
+  writeSyncMeta(meta);
   return changed;
 }
-/* 원격 progress.js(객체)의 기록을 지금 브라우저 기록과 병합해 저장한다 */
+/* 원격 스냅샷으로 바꾸면 풀이 기록 값이 달라지는가(값만 비교, 없는 키와 빈 값 ''은 같게 봄) */
+function syncSnapshotChanges(P) {
+  if (!P || !P.values || typeof P.values !== 'object') return false;
+  var lv = localSyncValues(), rv = P.values, k;
+  for (k in rv) if (syncHas(rv, k) && syncReplaceKey(k)) {
+    if (!syncHas(lv, k)) { if (String(rv[k]) !== '') return true; }
+    else if (String(lv[k]) !== String(rv[k])) return true;
+  }
+  for (k in lv) if (syncHas(lv, k) && syncReplaceKey(k) && !syncHas(rv, k) && String(lv[k]) !== '') return true;
+  return false;
+}
+/* 원격 progress.js(객체)가 이 기기의 마지막 반영/올리기보다 새로우면 풀이 기록을 통째로 교체한다.
+   그보다 오래된(또는 같은) 원격은 아무것도 하지 않는다. */
 function syncApplyRemote(P) {
-  if (!P || typeof P !== 'object' || !P.values || typeof P.values !== 'object') return { changed: 0, conflicts: 0 };
-  var remote = { values: P.values, stamps: (P.stamps && typeof P.stamps === 'object') ? P.stamps : {} };
-  var local = { values: localSyncValues(), stamps: readSyncMeta().stamps };
-  var m = syncMergeProgress(remote, local);
-  var changed = syncSaveMerged(m);
+  if (!P || typeof P !== 'object' || !P.values || typeof P.values !== 'object') return { changed: 0, conflicts: 0, applied: false };
+  var remoteUpdated = String(P.updated || '');
+  if (!syncUpdatedNewer(remoteUpdated, syncAppliedUpdated())) return { changed: 0, conflicts: 0, applied: false };
+  var changed = syncReplaceRecords(P, remoteUpdated);
   if (changed) {
     var curRef0 = (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
     var prevExp = curRef0 ? (EXPLAINS[curRef0] || '') : '';
@@ -974,18 +1034,24 @@ function syncApplyRemote(P) {
       }
     } else { render(); }
   }
-  return { changed: changed, conflicts: m.conflicts };
+  return { changed: changed, conflicts: 0, applied: true };
 }
 function parseProgressText(txt) {
   var m = String(txt || '').match(/window\.REMOTE_PROGRESS\s*=\s*(\{[\s\S]*\})\s*;?\s*$/);
   if (!m) return null;
   try { return JSON.parse(m[1]); } catch (e) { return null; }
 }
+function sortSyncMap(o) {
+  /* progress.js에 쓰는 값·stamp 정렬 + 동기화 제외 키(skip_key)를 뺀다(note:* 등 절대 올리지 않음) */
+  var out = {}, ks = Object.keys(o || {}).sort();
+  for (var i = 0; i < ks.length; i++) if (!syncSkipKey(ks[i])) out[ks[i]] = String(o[ks[i]]);
+  return out;
+}
 function formatProgressJs(P) {
   var body = JSON.stringify({
     updated: (P && P.updated) || syncNowIso(),
-    values: sortStrMap((P && P.values) || {}),
-    stamps: sortStrMap((P && P.stamps) || {})
+    values: sortSyncMap((P && P.values) || {}),
+    stamps: sortSyncMap((P && P.stamps) || {})
   });
   return '// 정보처리기사 2027 기출문제 기록 (자동 동기화: 폰 미니앱·PC 웹)\nwindow.REMOTE_PROGRESS = ' + body + ';\n';
 }
@@ -1017,7 +1083,7 @@ function syncFetchProgressParsed() {
     });
   }).catch(function () { return done(null); });
 }
-/* 원격 progress.js를 받아 병합한다. 실패(오프라인·차단 등)해도 조용히 로컬로 동작.
+/* 원격 progress.js를 받아 최종본 규칙으로 반영한다. 실패(오프라인·차단 등)해도 조용히 로컬로 동작.
    - 폰 미니앱: 밖 주소(SYNC_URL)를 ?t= 캐시버스터로 받고, 막히면 백엔드 api/progress가 대신 받는다.
    - PC 웹: 같은 사이트의 progress.js를 ?t= 캐시버스터로 새로 받는다(GitHub Pages CDN 캐시 우회). */
 function syncFetchRemote() {
@@ -1040,8 +1106,8 @@ function syncInitFromRemote() {
    남기는 것: 해설 도표 연결(exp:<ref>), 도표 파일(explain/*.png), 해설 데이터,
               요약노트 연결(note:<ref>), 요약노트 발췌(notes/*.png),
               다시 볼 문제 표시(b:<ref>), ask:*(설명 요청·모니터링·마지막 문제), pref:font, gh:토큰, sync:meta.
-   지운 키는 removeItem 하지 않고 빈 값 '' + 새 stamp로 남긴다. 그래야 'GitHub에 올리기'와
-   병합(같은 키는 최신 stamp 우선)에서 다른 기기의 옛 채점 기록이 되살아나지 않는다. */
+   지운 키는 removeItem 하지 않고 빈 값 '' + 새 stamp로 남긴다. 그 스냅샷을 'GitHub에 올리기'로 올리면
+   다른 기기도 통째로 교체되어 빈 값이 남는다(옛 채점 기록이 되살아나지 않는다). */
 function resetProblemKeys() {
   /* 지금 저장된 문제 풀이 기록 중 값이 있는 키만 모은다(이미 빈 값인 흔적은 다시 건드리지 않는다) */
   var out = [];
@@ -1121,7 +1187,7 @@ function resetModalHtml() {
 /* ---------- 새 업데이트 알림 바(폰 미니앱·PC 공용) + 폰 미니앱 업데이트 확인 ----------
    - 문제를 풀거나 화면을 보고 있을 때 새 원격 기록·도표(exp:* 등)가 오면 강제로 바꾸지 않고
      화면 맨 위에 얇은 알림 바('새 업데이트 있어요' + '지금 반영' / '나중에')만 띄운다.
-   - '지금 반영'을 누르면 최신 내용을 병합해 지금 화면을 다시 그린다.
+   - '지금 반영'을 누르면 최신 스냅샷으로 통째로 교체해 지금 화면을 다시 그린다.
    - '나중에'를 누르면 이번 원격 내용에 대해선 다시 띄우지 않는다(원격 내용이 또 바뀌면 다시 띄운다).
    - 뒤로가기(goBack) 때: 새 내용이 있으면 바로 반영한다(PC 웹은 build_pages.py가 심은 스크립트가 처리).
    - 탭/화면이 다시 보일 때 15초 이상 간격으로 가볍게 확인한다.
@@ -1204,19 +1270,13 @@ function updRemoteKey(P) {
   return out;
 }
 function updHasNew(P) {
-  /* 원격 기록을 지금 로컬 기록과 합쳤을 때 달라지는 값(새 기록·새 도표 exp: 등)이 있으면 true */
+  /* 원격 스냅샷이 이 기기의 마지막 반영/올리기보다 새롭고, 풀이 기록이 달라지면 true(새 기록·새 도표 exp: 등) */
   if (!P || !P.values || typeof P.values !== 'object') return false;
-  var remote = { values: P.values, stamps: (P.stamps && typeof P.stamps === 'object') ? P.stamps : {} };
-  var local = { values: localSyncValues(), stamps: readSyncMeta().stamps };
-  var merged = syncMergeProgress(remote, local);
-  var lv = local.values;
-  for (var k in merged.values) if (Object.prototype.hasOwnProperty.call(merged.values, k)) {
-    if (String(lv[k] == null ? '' : lv[k]) !== String(merged.values[k])) return true;
-  }
-  return false;
+  if (!syncUpdatedNewer(String(P.updated || ''), syncAppliedUpdated())) return false;
+  return syncSnapshotChanges(P);
 }
 function updApplyPhone() {
-  /* '지금 반영'·뒤로가기: 쌓아 둔 원격 기록을 지금 화면에 합치고 다시 그린다 */
+  /* '지금 반영'·뒤로가기: 쌓아 둔 원격 스냅샷으로 풀이 기록을 교체하고 다시 그린다 */
   var P = UPD.pending;
   UPD.pending = null; UPD.key = '';
   updBarHide();
@@ -1249,7 +1309,9 @@ function updCheckPhone(reason) {
     UPD.lastCheck = Date.now();
     if (!P) return;
     if (!updHasNew(P)) {
-      /* 이미 다 반영된 내용이면 쌓아 둔 알림을 지운다 */
+      /* 이미 다 반영된 내용이면 쌓아 둔 알림을 지운다. 원격이 더 새롭기만 하면(내용은 같음)
+         최종본 시각만 맞춰 둔다 — 나중에 이 기기에서 새로 푼 기록이 옛 스냅샷으로 덮이지 않게. */
+      if (syncUpdatedNewer(String(P.updated || ''), syncAppliedUpdated())) { try { syncApplyRemote(P); } catch (e0) {} }
       if (UPD.pending) { UPD.pending = null; UPD.key = ''; }
       return;
     }
@@ -2268,7 +2330,7 @@ function ghErrText(status) {
 function ghSectionHtml() {
   var tok = !!ghToken();
   var h = '<section class="setting"><div class="setting-title">GitHub 기록 동기화</div>';
-  h += '<p class="setting-note">GitHub 토큰을 넣어 연결하면, 이 브라우저에 푼 기록과 폰에서 푼 기록을 합쳐 GitHub에 올릴 수 있어요. 토큰은 이 브라우저에만 저장되고 사이트·기록 파일에는 남지 않아요.</p>';
+  h += '<p class="setting-note">GitHub 토큰을 넣어 연결하면, 이 브라우저에 푼 기록을 GitHub에 그대로 올릴 수 있어요. 올린 스냅샷이 최신 최종본이 되어 폰·다른 기기에도 그대로 반영돼요. 토큰은 이 브라우저에만 저장되고 사이트·기록 파일에는 남지 않아요.</p>';
   if (!tok) {
     h += '<div class="ghrow">' +
       '<input id="ghtoken" class="searchinput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="GitHub 토큰 붙여넣기" aria-label="GitHub 토큰">' +
@@ -2322,7 +2384,7 @@ function ghFetchBranch(tk, branch) {
   /* 누른 순간의 최신 progress.js를 캐시 없이(?t=, no-store) 그 브랜치에서 새로 받는다 */
   var getUrl = GH_API + '?ref=' + encodeURIComponent(branch) + '&t=' + Date.now();
   return fetch(getUrl, { method: 'GET', cache: 'no-store', headers: ghHeaders(tk) }).then(function (r) {
-    if (r.status === 404) return { ok: true, sha: null, values: {}, stamps: {} };
+    if (r.status === 404) return { ok: true, sha: null, values: {}, stamps: {}, updated: '' };
     if (!r.ok) return { ok: false, status: r.status };
     return r.json().then(function (j) {
       var txt = '';
@@ -2330,7 +2392,8 @@ function ghFetchBranch(tk, branch) {
       var P = parseProgressText(txt);
       return { ok: true, sha: (j && j.sha) || null,
                values: (P && P.values && typeof P.values === 'object') ? P.values : {},
-               stamps: (P && P.stamps && typeof P.stamps === 'object') ? P.stamps : {} };
+               stamps: (P && P.stamps && typeof P.stamps === 'object') ? P.stamps : {},
+               updated: (P && typeof P.updated === 'string') ? P.updated : '' };
     });
   }, function () { return { ok: false, status: 0 }; });
 }
@@ -2347,11 +2410,27 @@ function ghPutBranch(tk, branch, sha, body, message) {
     }, function () { return { ok: true, sha: '' }; });
   }, function () { return { ok: false, conflict: false, status: 0 }; });
 }
-function ghMergeAll(remotes, local) {
-  /* main·gh-pages·로컬을 stamp 최신 우선으로 합친다(규칙은 syncMergeProgress 그대로) */
-  var acc = { values: {}, stamps: {} };
-  for (var i = 0; i < remotes.length; i++) acc = syncMergeProgress(remotes[i], acc);
-  return syncMergeProgress(acc, local);
+function ghBuildSnapshot(local, remotes) {
+  /* 최종본 스냅샷: 이 브라우저의 풀이 기록을 그대로 쓴다(원격 풀이 기록과 합치지 않는다).
+     - ask:web 대기열은 부르기 전에 askWebPreMergeAll로 합집합을 맞춰 둔 local.values['ask:web']을 쓴다.
+     - 이 브라우저에 없는 ask:* 키(예: 폰의 ask:monitor)는 가장 최근 원격 스냅샷에서 이어받는다. */
+  var vals = {}, sts = {}, k;
+  var lv = (local && local.values) || {}, ls = (local && local.stamps) || {};
+  for (k in lv) if (syncHas(lv, k) && !syncSkipKey(k)) {
+    vals[k] = String(lv[k]);
+    if (ls[k]) sts[k] = String(ls[k]);
+  }
+  var order = (remotes || []).slice().sort(function (a, b) {
+    return syncStampMs(b && b.updated) - syncStampMs(a && a.updated);
+  });
+  for (var i = 0; i < order.length; i++) {
+    var rv = (order[i] && order[i].values) || {}, rs = (order[i] && order[i].stamps) || {};
+    for (k in rv) if (syncHas(rv, k) && k.indexOf('ask:') === 0 && k !== ASK_WEB_KEY && !syncSkipKey(k) && !syncHas(vals, k)) {
+      vals[k] = String(rv[k]);
+      if (rs[k]) sts[k] = String(rs[k]);
+    }
+  }
+  return { values: sortStrMap(vals), stamps: sortStrMap(sts) };
 }
 /* 'GitHub에 올리기'와, 문제 화면의 '피클에게 이 문제 설명 듣기'가 누르는 즉시 부르는 자동 올리기가
    같은 경로를 쓴다. opts.quiet=true면 홈의 GitHub 상태 문구(S.ghMsg·S.ghErr)는 건드리지 않고
@@ -2378,7 +2457,7 @@ function ghUpload(opts) {
   S.ghBusy = true;
   if (!quiet) {
     S.ghErr = false;
-    S.ghMsg = 'GitHub에서 최신 기록을 불러와 합치는 중이에요…';
+    S.ghMsg = 'GitHub에 올리는 중이에요…';
   }
   render();
   var localCount = Object.keys(localSyncValues()).length;
@@ -2393,15 +2472,32 @@ function ghUpload(opts) {
           return { ok: false };
         }
       }
-      /* 두 브랜치 + 로컬을 한 번에 합쳐 양쪽에 같은 내용을 올린다 */
+      /* 이 브라우저의 풀이 기록 스냅샷을 최종본으로 양쪽에 같은 내용으로 올린다(원격 풀이 기록과 합치지 않음) */
       var remotes = [
-        { values: fetched['main'].values, stamps: fetched['main'].stamps },
-        { values: fetched['gh-pages'].values, stamps: fetched['gh-pages'].stamps }
+        { values: fetched['main'].values, stamps: fetched['main'].stamps, updated: fetched['main'].updated },
+        { values: fetched['gh-pages'].values, stamps: fetched['gh-pages'].stamps, updated: fetched['gh-pages'].updated }
       ];
       var localNow = { values: localSyncValues(), stamps: readSyncMeta().stamps };
+      if (quiet) {
+        /* '설명 듣기' 자동 올리기는 수동 'GitHub에 올리기'가 아니다.
+           이 브라우저가 아직 반영하지 않은 더 새 원격 최종본이 있으면 먼저 로컬을 그 스냅샷으로 맞춘 뒤 올린다 */
+        var newest = null;
+        for (var ri = 0; ri < remotes.length; ri++) {
+          var rr = remotes[ri];
+          if (rr.updated && (!newest || syncUpdatedNewer(rr.updated, newest.updated))) newest = rr;
+        }
+        if (newest && syncUpdatedNewer(newest.updated, syncAppliedUpdated()) && newest.values) {
+          try {
+            syncApplyRemote({ updated: newest.updated, values: newest.values, stamps: newest.stamps });
+            localNow = { values: localSyncValues(), stamps: readSyncMeta().stamps };
+            if (typeof window.__pcAfterUpload === 'function') window.__pcAfterUpload(newest.updated);
+          } catch (e14) {}
+        }
+      }
       askWebPreMergeAll(remotes, localNow);
-      var merged = ghMergeAll(remotes, localNow);
-      var body = formatProgressJs({ updated: syncNowIso(), values: merged.values, stamps: merged.stamps });
+      var snap = ghBuildSnapshot(localNow, remotes);
+      var newUpdated = syncNextUpdated([fetched['main'].updated, fetched['gh-pages'].updated]);
+      var body = formatProgressJs({ updated: newUpdated, values: snap.values, stamps: snap.stamps });
       var message = 'PC 기록 동기화 ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
       return Promise.all([
         ghPutBranch(tk, 'main', fetched['main'].sha, body, message),
@@ -2414,15 +2510,15 @@ function ghUpload(opts) {
           else { fails.push({ branch: br, status: p.status }); if (p.conflict) conflict = true; }
         }
         if (conflict && tries < GH_MAX_TRIES - 1) {
-          /* sha가 바뀌었으면(409·422) 최신을 다시 받아 재병합 후 재시도 */
+          /* sha가 바뀌었으면(409·422) sha를 다시 받아 같은 스냅샷을 다시 올린다 */
           tries++;
           return new Promise(function (resolve) { setTimeout(resolve, 120 * tries); }).then(attempt);
         }
-        if (!fails.length) return { ok: true, merged: merged };
+        if (!fails.length) return { ok: true, snapshot: snap, updated: newUpdated };
         var okSaved = [];
         for (var s = 0; s < GH_BRANCHES.length; s++) if (saved[GH_BRANCHES[s]]) okSaved.push(GH_BRANCHES[s]);
         lastFail = { branches: fails.map(function (x) { return x.branch; }),
-                     status: fails[0].status, oks: okSaved, merged: merged };
+                     status: fails[0].status, oks: okSaved, snapshot: snap };
         return { ok: false };
       });
     }).catch(function () {
@@ -2433,27 +2529,40 @@ function ghUpload(opts) {
   attempt().then(function (res) {
     S.ghBusy = false;
     if (res.ok) {
-      var sentAsk = (res.merged.values || {})[ASK_WEB_KEY] || '';
-      var mergedNow = res.merged;
-      /* 올리는 사이 새로 바뀐 로컬 기록(새로 담은 ask:web 요청 등)을 잃지 않게 다시 합쳐 저장한다 */
-      if (quiet) { try { mergedNow = ghAbsorbLocal(res.merged); } catch (e4) { mergedNow = res.merged; } }
-      try { syncSaveMerged(mergedNow); } catch (e) {}
-      try { loadStorage(); } catch (e2) {}
+      var snapNow = res.snapshot || { values: {}, stamps: {} };
+      var sentAsk = (snapNow.values || {})[ASK_WEB_KEY] || '';
+      /* 방금 올린 스냅샷이 최종본: 이 브라우저의 마지막 반영/올린 시각으로 남긴다 */
+      try { syncMarkApplied(res.updated || ''); } catch (e3) {}
+      try { if (typeof window.__pcAfterUpload === 'function') window.__pcAfterUpload(res.updated || ''); } catch (e8) {}
+      /* ask:web 대기열 합집합이 로컬과 달랐으면 로컬에도 저장한다 */
+      try {
+        if (snapNow.values && syncHas(snapNow.values, ASK_WEB_KEY)) {
+          var uAsk = String(snapNow.values[ASK_WEB_KEY]);
+          var curAsk = null; try { curAsk = LS.getItem(ASK_WEB_KEY); } catch (e9) {}
+          if (curAsk !== uAsk) {
+            LS.setItem(ASK_WEB_KEY, uAsk);
+            var mm = readSyncMeta();
+            mm.stamps[ASK_WEB_KEY] = (snapNow.stamps && snapNow.stamps[ASK_WEB_KEY]) || syncNowIso();
+            writeSyncMeta(mm);
+          }
+        }
+      } catch (e10) {}
+      try { loadStorage(); } catch (e) {}
       if (!quiet) {
-        var total = Object.keys(mergedNow.values || {}).length;
-        S.ghMsg = '최신 기록에 합쳐 올렸어요 · 기록 ' + total + '개 · main·gh-pages';
+        var total = Object.keys(snapNow.values || {}).length;
+        S.ghMsg = 'GitHub에 올렸어요 · 기록 ' + total + '개 · main·gh-pages';
         S.ghErr = false;
         /* 수동 올리기가 성공했으면 예전 자동 올리기 실패 표시는 지운다 */
         if (S.askWebFlash && S.askWebFlash.err) S.askWebFlash = null;
         askWebResults = {};
       }
-      render();
-      finish({ ok: true, merged: mergedNow, sentAsk: sentAsk });
+      try { render(); } catch (e2) {}
+      finish({ ok: true, snapshot: snapNow, sentAsk: sentAsk });
       try { ghIdleCheck(); } catch (e6) {}
       return;
     }
     var lf = lastFail || { branches: GH_BRANCHES.slice(), status: 0 };
-    var totalFail = (lf.merged && lf.merged.values) ? Object.keys(lf.merged.values).length : localCount;
+    var totalFail = (lf.snapshot && lf.snapshot.values) ? Object.keys(lf.snapshot.values).length : localCount;
     var reason = ghErrText(lf.status);
     if (!quiet) {
       if (lf.oks && lf.oks.length) {
@@ -2471,12 +2580,6 @@ function ghUpload(opts) {
     });
     try { ghIdleCheck(); } catch (e7) {}
   });
-}
-/* 올리는 동안에만 로컬에서 바뀐 기록을 올린 결과에 합집합으로 다시 얹는다 */
-function ghAbsorbLocal(m) {
-  var localNow = { values: localSyncValues(), stamps: readSyncMeta().stamps };
-  askWebPreMergeAll([m], localNow);
-  return ghMergeAll([m], localNow);
 }
 /* 다른 GitHub 작업(수동 올리기·토큰 확인)이 끝났을 때 밀려 있던 자동 올리기를 이어서 실행 */
 function ghIdleCheck() {
@@ -2606,8 +2709,7 @@ function askWebAdd(q, ref, at) {
   q.handled = keep;
   return q;
 }
-/* merge 엔진을 부르기 전에 양쪽 ask:web을 합집합으로 맞춘다(덮어쓰기 충돌 방지).
-   엔진(syncMergeProgress 등)은 건드리지 않고, 양쪽 값이 같아져 합집합이 그대로 남는다. */
+/* 올리기 전에 양쪽 ask:web을 합집합으로 맞춘다(요청 대기열이 덮어쓰기로 사라지지 않게). */
 function askWebPreMerge(remote, local) {
   var rv = (remote && remote.values) ? remote.values : {};
   var lv = (local && local.values) ? local.values : {};
@@ -2736,10 +2838,12 @@ function webAskSyncUi() {
   if (p.textContent !== text) p.textContent = text;
   if (p.parentNode !== m || m.lastChild !== p) m.appendChild(p);
 }
-/* 기존 함수(syncApplyRemote·render·applyGrades)는 그대로 두고, 호출 앞뒤에서 ask:web만 합집합으로 맞춘다 */
+/* 기존 함수(syncApplyRemote·render·applyGrades)는 그대로 두고, 받은 뒤 ask:web 대기열만 합집합으로 맞춘다.
+   ask:* 키는 스냅샷 통째 교체 대상이 아니라서 baseApplyRemote는 건드리지 않는다. */
 (function () {
   var baseApplyRemote = syncApplyRemote;
   syncApplyRemote = function (P) {
+    var r = baseApplyRemote(P);
     try {
       if (P && typeof P === 'object' && P.values && typeof P.values === 'object') {
         var localRaw = null;
@@ -2747,21 +2851,17 @@ function webAskSyncUi() {
         var remoteRaw = P.values[ASK_WEB_KEY];
         if (localRaw != null || remoteRaw != null) {
           var u = askWebFormat(askWebUnion(remoteRaw, localRaw));
-          var rOld = remoteRaw == null ? '' : String(remoteRaw);
           var lOld = localRaw == null ? '' : String(localRaw);
-          var changed = (u !== rOld) || (u !== lOld);
-          var vals = {}, sts = {}, k;
-          for (k in P.values) if (syncHas(P.values, k)) vals[k] = P.values[k];
-          if (P.stamps && typeof P.stamps === 'object') for (k in P.stamps) if (syncHas(P.stamps, k)) sts[k] = P.stamps[k];
-          vals[ASK_WEB_KEY] = u;
-          var rst = (P.stamps && P.stamps[ASK_WEB_KEY]) ? P.stamps[ASK_WEB_KEY] : '';
-          var lst = (readSyncMeta().stamps || {})[ASK_WEB_KEY] || '';
-          sts[ASK_WEB_KEY] = changed ? syncNowIso() : (rst || lst || syncNowIso());
-          P = { updated: P.updated, values: vals, stamps: sts };
+          if (u !== lOld) {
+            try { LS.setItem(ASK_WEB_KEY, u); } catch (e3) {}
+            var mm = readSyncMeta();
+            if (!mm.stamps) mm.stamps = {};
+            mm.stamps[ASK_WEB_KEY] = syncNowIso();
+            writeSyncMeta(mm);
+          }
         }
       }
     } catch (e1) {}
-    var r = baseApplyRemote(P);
     try { webAskSyncUi(); } catch (e2) {}
     return r;
   };
