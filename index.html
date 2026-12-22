@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261222T224553";
+window.BUILD_ID = "20261222T235853";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -627,14 +627,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261222T224553"></script>
-<script src="data-silgi.js?v=20261222T224553"></script>
-<script src="data-yegam.js?v=20261222T224553"></script>
-<script src="figs-1.js?v=20261222T224553"></script>
-<script src="figs-2.js?v=20261222T224553"></script>
-<script src="figs-3.js?v=20261222T224553"></script>
-<script src="figs-4.js?v=20261222T224553"></script>
-<script src="progress.js?v=20261222T224553"></script>
+<script src="data-filgi.js?v=20261222T235853"></script>
+<script src="data-silgi.js?v=20261222T235853"></script>
+<script src="data-yegam.js?v=20261222T235853"></script>
+<script src="figs-1.js?v=20261222T235853"></script>
+<script src="figs-2.js?v=20261222T235853"></script>
+<script src="figs-3.js?v=20261222T235853"></script>
+<script src="figs-4.js?v=20261222T235853"></script>
+<script src="progress.js?v=20261222T235853"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -695,6 +695,10 @@ var BUILTIN_EXPLAINS = {
   'f:2026-2:20': 'explain/f_2026_2_20.png',
   's:2026-3:11': 'explain/s_2026_3_11.png'
 };
+var BUILTIN_GEMINI = {
+  'f:2026-2:20': 'gemini/f_2026_2_20.png'
+};
+var GEMINIS = {}; // 제미나이 학습 요약 이미지(gexp:<ref>) — 피클 도표와 같이 공개 PC 사이트에도 동기화
 var NOTES = {}; // 요약노트 발췌 이미지(note:<ref>) — 이 폰 미니앱 전용, 공개 동기화 제외
 var MIXES = {};
 var SEARCH_CACHE = {};
@@ -834,7 +838,7 @@ function buildYegam() {
 }
 
 function loadStorage() {
-  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; NOTES = {}; MIXES = {}; S.font = 'm';
+  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; GEMINIS = {}; NOTES = {}; MIXES = {}; S.font = 'm';
   try {
     var n = LS.length;
     for (var i = 0; i < n; i++) {
@@ -849,6 +853,9 @@ function loadStorage() {
       } else if (k.indexOf('exp:') === 0) {
         var er = k.slice(4);
         if (v && ITEMS[er]) EXPLAINS[er] = v;
+      } else if (k.indexOf('gexp:') === 0) {
+        var gr = k.slice(5);
+        if (v && ITEMS[gr]) GEMINIS[gr] = v;
       } else if (k.indexOf('note:') === 0) {
         var nr = k.slice(5);
         if (v && ITEMS[nr]) NOTES[nr] = v;
@@ -865,6 +872,9 @@ function loadStorage() {
   } catch (e) {}
   for (var ek in BUILTIN_EXPLAINS) {
     if (Object.prototype.hasOwnProperty.call(BUILTIN_EXPLAINS, ek) && ITEMS[ek] && !EXPLAINS[ek]) EXPLAINS[ek] = BUILTIN_EXPLAINS[ek];
+  }
+  for (var gk in BUILTIN_GEMINI) {
+    if (Object.prototype.hasOwnProperty.call(BUILTIN_GEMINI, gk) && ITEMS[gk] && !GEMINIS[gk]) GEMINIS[gk] = BUILTIN_GEMINI[gk];
   }
 }
 
@@ -968,12 +978,12 @@ function syncNextUpdated(existing) {
   try { return new Date(ms).toISOString(); } catch (e) { return syncNowIso(); }
 }
 /* 스냅샷으로 통째로 바꾸는 키 = 풀이 기록(채점 f:/s:/ef:/es:, 고른 보기 p:, 다시 볼 문제 b:,
-   도표 연결 exp:, 목록 섞기 시드 mix:). 기기 전용·공용 아닌 키(pref:font, gh:*, note:*, ask:*,
+   도표 연결 exp:, 제미나이 이미지 연결 gexp:, 목록 섞기 시드 mix:). 기기 전용·공용 아닌 키(pref:font, gh:*, note:*, ask:*,
    skip_key 대상)는 건드리지 않는다. */
 function syncReplaceKey(k) {
   if (!k || syncSkipKey(k)) return false;
   if (k.indexOf('f:') === 0 || k.indexOf('s:') === 0 || k.indexOf('ef:') === 0 || k.indexOf('es:') === 0) return true;
-  if (k.indexOf('p:') === 0 || k.indexOf('b:') === 0 || k.indexOf('exp:') === 0 || k.indexOf('mix:') === 0) return true;
+  if (k.indexOf('p:') === 0 || k.indexOf('b:') === 0 || k.indexOf('exp:') === 0 || k.indexOf('gexp:') === 0 || k.indexOf('mix:') === 0) return true;
   return false;
 }
 /* 원격 progress.js 스냅샷(최종본)으로 로컬 풀이 기록을 통째로 교체한다.
@@ -1024,12 +1034,13 @@ function syncApplyRemote(P) {
   if (changed) {
     var curRef0 = (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
     var prevExp = curRef0 ? (EXPLAINS[curRef0] || '') : '';
+    var prevGem = curRef0 ? (GEMINIS[curRef0] || '') : '';
     loadStorage();
     try { syncRefreshListMix(); } catch (e5) {}
     if (S.screen === 'q') {
       S.picked = pickOf(curRef0);
-      if (curRef0 && (EXPLAINS[curRef0] || '') !== prevExp) {
-        /* 지금 보는 문제에 설명 도표 연결이 새로 붙었거나 바뀌면 문제 화면을 다시 그린다 */
+      if (curRef0 && ((EXPLAINS[curRef0] || '') !== prevExp || (GEMINIS[curRef0] || '') !== prevGem)) {
+        /* 지금 보는 문제에 설명 도표·제미나이 이미지 연결이 새로 붙었거나 바뀌면 문제 화면을 다시 그린다 */
         try { render(); applyReveal(false); } catch (e) {}
       } else {
         try { applyReveal(false); } catch (e) {}
@@ -2125,6 +2136,19 @@ function viewQuestion() {
       '</section>';
   }
 
+  if (GEMINIS[ref]) {
+    /* 제미나이 학습 요약 이미지(gexp:<ref>) — 피클 도표 바로 아래에 세로형 그대로 보여 준다.
+       채점·정답 공개 전에는 hidden, gexp: 값이 없는 문제에는 상자를 아예 그리지 않는다. */
+    html += '<section class="explainbox geminibox" id="geminibox" aria-label="제미나이 학습 요약 이미지"' + boxHidden + '>' +
+      '<div class="explain-title">제미나이 학습 요약 이미지</div>' +
+      '<figure class="fig explainfig" data-w="1080">' +
+      '<div class="figscroll"><img class="explain-img gemini-img" src="' + esc(GEMINIS[ref]) + '" alt="제미나이 학습 요약 이미지" data-act="figzoom"></div>' +
+      '<span class="fighint">이미지를 옆으로 밀면 오른쪽 나머지 부분을 볼 수 있어요.</span>' +
+      '<button type="button" class="figbtn" data-act="figzoom" data-label="제미나이 이미지 크게 보기">제미나이 이미지 크게 보기</button>' +
+      '</figure>' +
+      '</section>';
+  }
+
   if (NOTES[ref]) {
     /* 유료 요약노트 발췌 — 이 폰 미니앱 전용(localStorage note:<ref>), 공개 사이트에는 올리지 않는다 */
     html += '<section class="explainbox" id="notebox" aria-label="요약노트 해당 부분"' + boxHidden + '>' +
@@ -3087,6 +3111,9 @@ function applyReveal(doScroll) {
   /* 요약노트 발췌도 해설 도표와 같이 채점·정답 공개 뒤에만 보인다 */
   var nb = document.getElementById('notebox');
   if (nb) nb.hidden = !S.revealed;
+  /* 제미나이 학습 요약 이미지도 채점·정답 공개 뒤에만 보인다(채점 전에는 hidden) */
+  var gb = document.getElementById('geminibox');
+  if (gb) gb.hidden = !S.revealed;
   if (it.exam === 'f') {
     var correct = '①②③④'.indexOf(it.answer);
     var opts = document.querySelectorAll('.opt');
@@ -3119,7 +3146,7 @@ function applyReveal(doScroll) {
   }
 }
 function toggleFigZoom(el) {
-  var fig = el.parentNode;
+  var fig = el;
   while (fig && fig !== app && !(fig.classList && fig.classList.contains('fig'))) fig = fig.parentNode;
   if (!fig || fig === app) return;
   var zoomed = fig.classList.toggle('zoomed');
@@ -3132,7 +3159,15 @@ function toggleFigZoom(el) {
       img.style.width = '';
     }
   }
-  el.textContent = zoomed ? '원래 크기로' : (el.getAttribute('data-label') || '그림 크게 보기');
+  /* 이미지 자체를 눌러도 확대·원래 크기로가 되므로 버튼 문구도 함께 바꾼다 */
+  var btns = fig.querySelectorAll ? fig.querySelectorAll('.figbtn') : [];
+  if (btns && btns.length) {
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].textContent = zoomed ? '원래 크기로' : (btns[i].getAttribute('data-label') || '그림 크게 보기');
+    }
+  } else if (el && el.textContent !== undefined && (!el.tagName || el.tagName !== 'IMG')) {
+    el.textContent = zoomed ? '원래 크기로' : (el.getAttribute('data-label') || '그림 크게 보기');
+  }
 }
 function setFont(v) {
   if (v !== 's' && v !== 'm' && v !== 'l') return;
