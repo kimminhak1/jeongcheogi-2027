@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261223T041759";
+window.BUILD_ID = "20261223T043140";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -377,6 +377,37 @@ body.has-updbar #app { padding-top: var(--updbar-h, 44px); }
 body.has-updbar .topbar { top: var(--updbar-h, 44px); }
 /* ---------- 새 업데이트 알림 바 끝 ---------- */
 
+/* ---------- 피클 작업 완료 알림(ask:notice): 오른쪽 아래 토스트 ---------- */
+.noticetoast {
+  position: fixed; right: 20px; bottom: 20px; z-index: 48;
+  width: min(360px, calc(100vw - 24px));
+  padding: 10px 10px 8px;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: var(--card); color: var(--text);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .22);
+  font-size: .86rem; line-height: 1.35;
+}
+.nt-head { display: flex; align-items: center; gap: 6px; padding: 0 4px 6px; }
+.nt-title { font-size: .76rem; font-weight: 800; color: var(--quiet); letter-spacing: .01em; }
+.nt-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--green-bg); color: var(--green); font-size: .72rem; font-weight: 800; }
+.nt-list { display: flex; flex-direction: column; gap: 6px; }
+.nt-row { display: flex; align-items: stretch; gap: 4px; }
+.nt-body { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 12px; background: var(--fill); color: var(--text); text-align: left; font-size: .86rem; font-weight: 700; cursor: pointer; transition: transform .12s ease-out; }
+.nt-body:active { transform: scale(.98); }
+.nt-ico { flex: none; }
+.nt-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nt-arrow { flex: none; color: var(--quiet); font-weight: 800; }
+.nt-x { flex: none; width: 36px; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--quiet); font-size: 1.1rem; font-weight: 800; line-height: 1; cursor: pointer; }
+.nt-x:active { background: var(--fill); }
+.nt-more { padding: 6px 6px 2px; font-size: .76rem; font-weight: 700; color: var(--quiet); text-align: right; }
+/* 문제 화면(하단 이동 버튼 있음)에서는 그 위로 올린다(토스트는 body에 붙으므로 #app의 형제) */
+#app.has-bottom-nav ~ .noticetoast { bottom: calc(88px + env(safe-area-inset-bottom)); }
+@media (max-width: 640px) {
+  .noticetoast { left: 8px; right: 8px; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; }
+  #app.has-bottom-nav ~ .noticetoast { bottom: calc(86px + env(safe-area-inset-bottom)); }
+}
+/* ---------- 피클 작업 완료 알림(ask:notice) 끝 ---------- */
+
 /* ---------- home ---------- */
 .home { padding-top: 26px; }
 .title { font-size: 1.55rem; line-height: 1.25; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
@@ -642,14 +673,14 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="data-filgi.js?v=20261223T041759"></script>
-<script src="data-silgi.js?v=20261223T041759"></script>
-<script src="data-yegam.js?v=20261223T041759"></script>
-<script src="figs-1.js?v=20261223T041759"></script>
-<script src="figs-2.js?v=20261223T041759"></script>
-<script src="figs-3.js?v=20261223T041759"></script>
-<script src="figs-4.js?v=20261223T041759"></script>
-<script src="progress.js?v=20261223T041759"></script>
+<script src="data-filgi.js?v=20261223T043140"></script>
+<script src="data-silgi.js?v=20261223T043140"></script>
+<script src="data-yegam.js?v=20261223T043140"></script>
+<script src="figs-1.js?v=20261223T043140"></script>
+<script src="figs-2.js?v=20261223T043140"></script>
+<script src="figs-3.js?v=20261223T043140"></script>
+<script src="figs-4.js?v=20261223T043140"></script>
+<script src="progress.js?v=20261223T043140"></script>
 <script>
 var LS = null, SS = null, app = null;
 var FD = window.EXAM_FILGI || null;
@@ -914,8 +945,10 @@ function syncNowIso() {
 }
 function syncHas(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 function syncSkipKey(k) {
-  /* note:* 요약노트 발췌는 유료 저작물이라 공개 GitHub 동기화(progress.js)에 절대 올리지 않는다 */
-  return !k || k === 'ask:last' || k === SYNC_META_KEY || k.indexOf('gh:') === 0 || k.indexOf('note:') === 0;
+  /* note:* 요약노트 발췌는 유료 저작물이라 공개 GitHub 동기화(progress.js)에 절대 올리지 않는다.
+     ask:notice_seen 은 이 브라우저가 이미 본 완료 알림 id 목록(로컬 전용)이라 올리지 않는다. */
+  return !k || k === 'ask:last' || k === SYNC_META_KEY || k === 'ask:notice_seen'
+    || k.indexOf('gh:') === 0 || k.indexOf('note:') === 0;
 }
 var SYNC_RESET_KEY = 'sync:reset';
 /* 푼 문제 수: 채점 기록 키(f:/s:/ef:/es:) 중 빈 값 ''(초기화 흔적)이 아닌 키만 센다 */
@@ -1049,8 +1082,9 @@ function syncIgnoreReason(P) {
   return '';
 }
 function syncWouldIgnoreRecords(P) { return !!syncIgnoreReason(P); }
-/* 풀이 기록 교체를 무시하는 원격에서도 피클이 새로 붙인 해설 도표 연결(exp:·gexp:)만은 병합한다.
-   풀이 기록(f:/s:/ef:/es:/p:/b:/mix:)은 하나도 건드리지 않고, 마지막 반영 시각(sync:meta.updated)도 올리지 않는다. */
+/* 풀이 기록 교체를 무시하는 원격에서도 피클이 새로 붙인 해설 도표 연결(exp:·gexp:)과
+   완료 알림(ask:notice)만은 병합한다. 풀이 기록(f:/s:/ef:/es:/p:/b:/mix:)은 하나도 건드리지 않고,
+   마지막 반영 시각(sync:meta.updated)도 올리지 않는다. */
 function syncMergeMetaOnly(P) {
   var rv = (P && P.values && typeof P.values === 'object') ? P.values : {};
   var rs = (P && P.stamps && typeof P.stamps === 'object') ? P.stamps : {};
@@ -1067,6 +1101,7 @@ function syncMergeMetaOnly(P) {
     for (i = 0; i < touched.length; i++) meta.stamps[touched[i]] = rs[touched[i]] ? String(rs[touched[i]]) : syncNowIso();
     writeSyncMeta(meta);
   }
+  changed += syncMergeNotice(P);
   return changed;
 }
 /* 원격 progress.js 스냅샷(최종본)으로 로컬 풀이 기록을 통째로 교체한다.
@@ -1122,16 +1157,20 @@ function syncSnapshotChanges(P) {
 function syncApplyRemote(P) {
   if (!P || typeof P !== 'object' || !P.values || typeof P.values !== 'object') return { changed: 0, conflicts: 0, applied: false };
   var remoteUpdated = String(P.updated || '');
-  if (!syncUpdatedNewer(remoteUpdated, syncAppliedUpdated())) return { changed: 0, conflicts: 0, applied: false };
+  if (!syncUpdatedNewer(remoteUpdated, syncAppliedUpdated())) {
+    try { noticeRefresh(); } catch (eN0) {}
+    return { changed: 0, conflicts: 0, applied: false };
+  }
   var ignoredReason = syncIgnoreReason(P);
   var applied = !ignoredReason, changed = 0;
   if (ignoredReason) {
-    /* 풀이 기록(f:/s:/ef:/es:/p:/b:/mix:)은 하나도 덮지 않고 해설 도표 연결(exp:·gexp:)만 병합 */
+    /* 풀이 기록(f:/s:/ef:/es:/p:/b:/mix:)은 하나도 덮지 않고 해설 도표 연결(exp:·gexp:)과 완료 알림(ask:notice)만 병합 */
     changed = syncMergeMetaOnly(P);
   } else {
     var rst = syncResetState(P);
     if (rst.remoteNewer) { try { LS.setItem(SYNC_RESET_KEY, rst.remoteReset); } catch (e1) {} }
     changed = syncReplaceRecords(P, remoteUpdated);
+    changed += syncMergeNotice(P);
   }
   if (changed) {
     var curRef0 = (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
@@ -1149,6 +1188,7 @@ function syncApplyRemote(P) {
       }
     } else { render(); }
   }
+  try { noticeRefresh(); } catch (eN1) {}
   return { changed: changed, conflicts: 0, applied: applied, ignoredReason: ignoredReason };
 }
 function parseProgressText(txt) {
@@ -1215,6 +1255,266 @@ function syncInitFromRemote() {
   }
   syncFetchRemote();
 }
+
+/* ---------- 피클 작업 완료 알림(ask:notice) ----------
+   피클이 PC 사이트 요청(설명 도표·제미나이 질문 전송)을 끝내면 progress.js의 values["ask:notice"]에
+   {id, ref, kind, label, at} 항목을 쌓는다. 이 기기에서 아직 안 본 항목(ask:notice_seen에 없는 id)이 있으면
+   화면 오른쪽 아래에 작은 토스트로 띄우고, 누르면 그 문제(ref)로 바로 이동한다.
+   - ask:notice는 공개 동기화 대상(values에 그대로 실림).
+   - ask:notice_seen은 이 브라우저에만 두는 '읽은 알림 id' 목록이라 syncSkipKey로 동기화에서 뺀다(최대 100개).
+   - 원격 확인은 탭이 보일 때만(visibilitychange·focus + 60초 간격) progress.js?t=를 가볍게 받아
+     exp:·gexp:·ask:notice만 병합한다(syncMergeMetaOnly). 풀이 기록은 절대 덮지 않는다. */
+var NOTICE_KEY = 'ask:notice';
+var NOTICE_SEEN_KEY = 'ask:notice_seen';
+var NOTICE_MAX = 30;
+var NOTICE_SEEN_MAX = 100;
+var NOTICE_SHOW_MAX = 3;
+var NOTICE_MIN_GAP = 15000;
+var NOTICE_INTERVAL = 60000;
+var NOTICE = { lastCheck: 0, checking: false, timer: null };
+
+function noticeParseEntry(e) {
+  if (!e || typeof e !== 'object') return null;
+  var id = (e.id == null) ? '' : String(e.id);
+  if (!id) return null;
+  return {
+    id: id,
+    ref: (e.ref == null) ? '' : String(e.ref),
+    kind: (e.kind == null) ? '' : String(e.kind),
+    label: (e.label == null) ? '' : String(e.label),
+    at: (e.at == null) ? '' : String(e.at)
+  };
+}
+function noticeCmp(a, b) {
+  var ta = syncStampMs(a.at), tb = syncStampMs(b.at);
+  if (ta !== tb) return ta < tb ? -1 : 1;
+  if (a.kind !== b.kind) return a.kind < b.kind ? -1 : 1;
+  if (a.label !== b.label) return a.label < b.label ? -1 : 1;
+  if (a.ref !== b.ref) return a.ref < b.ref ? -1 : 1;
+  return 0;
+}
+/* 최신 먼저(at 내림차순, 같은 시각이면 id 내림차순 — 나중에 만든 id가 먼저), 최대 30개 */
+function noticeSortItems(list) {
+  var arr = (list || []).slice();
+  arr.sort(function (a, b) { return a.id < b.id ? 1 : (a.id > b.id ? -1 : 0); });
+  arr.sort(function (a, b) { return syncStampMs(b.at) - syncStampMs(a.at); });
+  return arr.slice(0, NOTICE_MAX);
+}
+function noticeParse(raw) {
+  var o = null;
+  try { o = (typeof raw === 'string') ? JSON.parse(raw) : raw; } catch (e) { o = null; }
+  if (!o || typeof o !== 'object' || !Array.isArray(o.items)) return [];
+  var by = {}, i, e, cur, out = [];
+  for (i = 0; i < o.items.length; i++) {
+    e = noticeParseEntry(o.items[i]);
+    if (!e) continue;
+    cur = by[e.id];
+    if (!cur || noticeCmp(e, cur) > 0) by[e.id] = e;
+  }
+  for (var k in by) if (syncHas(by, k)) out.push(by[k]);
+  return noticeSortItems(out);
+}
+function noticeFormat(items) {
+  var arr = noticeSortItems(items), out = [];
+  for (var i = 0; i < arr.length; i++) {
+    out.push({ id: arr[i].id, ref: arr[i].ref, kind: arr[i].kind, label: arr[i].label, at: arr[i].at });
+  }
+  return JSON.stringify({ items: out });
+}
+/* 두 ask:notice 값의 id 합집합(같은 id는 at이 더 새로운 쪽), 최신 먼저, 최대 30개.
+   build_pages.py의 ghBuildSnapshot·progress_merge.py의 ask_notice_union과 같은 규칙이다. */
+function askNoticeUnion(a, b) {
+  var x = noticeParse(a), y = noticeParse(b), by = {}, i, e, cur, out = [];
+  for (i = 0; i < x.length; i++) by[x[i].id] = x[i];
+  for (i = 0; i < y.length; i++) {
+    e = y[i]; cur = by[e.id];
+    if (!cur || noticeCmp(e, cur) > 0) by[e.id] = e;
+  }
+  for (var k in by) if (syncHas(by, k)) out.push(by[k]);
+  return noticeFormat(out);
+}
+function noticeSeenIds() {
+  var arr = [], i;
+  try {
+    if (!LS) return arr;
+    var o = JSON.parse(LS.getItem(NOTICE_SEEN_KEY) || '[]');
+    if (Array.isArray(o)) for (i = 0; i < o.length; i++) if (typeof o[i] === 'string' && o[i]) arr.push(o[i]);
+  } catch (e) { arr = []; }
+  return arr;
+}
+function noticeMarkSeen(id) {
+  if (!id) return;
+  var arr = noticeSeenIds();
+  if (arr.indexOf(id) >= 0) return;
+  arr.push(String(id));
+  if (arr.length > NOTICE_SEEN_MAX) arr = arr.slice(arr.length - NOTICE_SEEN_MAX);
+  try { if (LS) LS.setItem(NOTICE_SEEN_KEY, JSON.stringify(arr)); } catch (e) {}
+}
+function noticeUnseenItems() {
+  var items, seen = noticeSeenIds(), out = [], i;
+  try { items = noticeParse(LS ? LS.getItem(NOTICE_KEY) : ''); } catch (e) { items = []; }
+  for (i = 0; i < items.length; i++) if (seen.indexOf(items[i].id) < 0) out.push(items[i]);
+  return out;
+}
+/* 원격 progress.js의 ask:notice를 로컬과 id 합집합으로 합친다(값이 바뀌면 stamp도 갱신). 반환: 바뀐 항목 수(0/1) */
+function syncMergeNotice(P) {
+  var rv = (P && P.values && typeof P.values === 'object') ? P.values : {};
+  var rs = (P && P.stamps && typeof P.stamps === 'object') ? P.stamps : {};
+  if (!syncHas(rv, NOTICE_KEY) || rv[NOTICE_KEY] == null) return 0;
+  var cur = null;
+  try { cur = LS ? LS.getItem(NOTICE_KEY) : null; } catch (e0) { cur = null; }
+  var merged = askNoticeUnion(cur, rv[NOTICE_KEY]);
+  if (cur === merged) return 0;
+  try { if (LS) LS.setItem(NOTICE_KEY, merged); } catch (e1) {}
+  var meta = readSyncMeta();
+  meta.stamps[NOTICE_KEY] = rs[NOTICE_KEY] ? String(rs[NOTICE_KEY]) : syncNowIso();
+  writeSyncMeta(meta);
+  return 1;
+}
+/* 알림의 ref를 그 문제가 속한 목록(회차/과목/2027 세트)으로 찾아 연다.
+   f:·s:(필기·실기 기출) → 회차 목록, ef:·es:(2027 예상문제) → 세트 목록, 없으면 과목 목록. */
+function noticeFindCtx(ref) {
+  var it = ITEMS ? ITEMS[ref] : null;
+  if (!it) return null;
+  if (it.yg && it.ygSet && YG_LIST[it.ygSet]) return { exam: it.exam, mode: 'yg', set: it.ygSet };
+  if (it.roundKey && ROUND_LIST[it.exam] && ROUND_LIST[it.exam][it.roundKey]) return { exam: it.exam, mode: 'round', round: it.roundKey };
+  if (it.topic && TOPIC_LIST[it.exam] && TOPIC_LIST[it.exam][it.topic]) return { exam: it.exam, mode: 'topic', code: it.topic };
+  return null;
+}
+function noticeOpenRef(ref) {
+  if (!ref || !ITEMS || !ITEMS[ref]) return false;
+  var ctx = noticeFindCtx(ref);
+  if (!ctx) return false;
+  var list = listForCtx(ctx);
+  var idx = list.indexOf(ref);
+  if (idx < 0) return false;
+  S.exam = ctx.exam;
+  S.ctx = ctx;
+  S.list = list;
+  S.idx = idx;
+  S.listScroll = 0;
+  S.menuScroll = 0;
+  openQuestion(idx);
+  return true;
+}
+function noticeMarkup(unseen) {
+  var show = unseen.slice(0, NOTICE_SHOW_MAX), more = unseen.length - show.length;
+  var h = '<div class="nt-head"><span class="nt-title">피클 작업 완료</span>' +
+    (unseen.length > 1 ? '<span class="nt-badge">' + unseen.length + '건</span>' : '') + '</div><div class="nt-list">';
+  for (var i = 0; i < show.length; i++) {
+    var it = show[i];
+    h += '<div class="nt-row" data-kind="' + esc(it.kind) + '">' +
+      '<button type="button" class="nt-body" data-notice="open" data-nid="' + esc(it.id) + '" data-nref="' + esc(it.ref) + '">' +
+      '<span class="nt-ico" aria-hidden="true">' + (it.kind === 'gemini' ? '✨' : '✅') + '</span>' +
+      '<span class="nt-label">' + esc(it.label || it.ref || '작업 완료') + '</span>' +
+      '<span class="nt-arrow" aria-hidden="true">›</span></button>' +
+      '<button type="button" class="nt-x" data-notice="dismiss" data-nid="' + esc(it.id) + '" aria-label="이 알림 닫기">×</button>' +
+      '</div>';
+  }
+  h += '</div>';
+  if (more > 0) h += '<div class="nt-more">+' + more + '건 더</div>';
+  return h;
+}
+function noticeToastShow() {
+  if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') return;
+  var unseen = noticeUnseenItems();
+  var el = document.getElementById('noticetoast');
+  if (!unseen.length) { if (el && el.parentNode) el.parentNode.removeChild(el); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'noticetoast';
+    el.className = 'noticetoast';
+    el.setAttribute('role', 'region');
+    el.setAttribute('aria-label', '피클 작업 완료 알림');
+    el.addEventListener('click', noticeOnToastClick);
+    document.body.appendChild(el);
+  }
+  var h = noticeMarkup(unseen);
+  if (el.__ntHtml !== h) { el.innerHTML = h; el.__ntHtml = h; }
+  el.className = 'noticetoast' + (unseen.length > 1 ? ' multi' : '');
+}
+function noticeRefresh() { noticeToastShow(); }
+/* 토스트 클릭: 본문(open)은 읽음 처리 후 그 문제로 이동, ×(dismiss)는 읽음 처리만 하고 이동하지 않는다 */
+function noticeOnToastClick(ev) {
+  var box = (ev.currentTarget && ev.currentTarget !== window) ? ev.currentTarget :
+    (typeof document !== 'undefined' ? document.getElementById('noticetoast') : null);
+  var t = ev.target;
+  while (t && t !== box && !(t.getAttribute && t.getAttribute('data-notice'))) t = t.parentNode;
+  if (!t || t === box || !t.getAttribute) return;
+  var act = t.getAttribute('data-notice');
+  var nid = t.getAttribute('data-nid') || '';
+  if (!nid) return;
+  try { ev.preventDefault(); } catch (e0) {}
+  try { ev.stopPropagation(); } catch (e1) {}
+  noticeMarkSeen(nid);
+  if (act === 'dismiss') { noticeRefresh(); return; }
+  if (act === 'open') {
+    var nref = t.getAttribute('data-nref') || '';
+    noticeRefresh();
+    try { noticeOpenRef(nref); } catch (e2) {}
+  }
+}
+function noticeIsHidden() {
+  try { return typeof document !== 'undefined' && document.hidden === true; } catch (e) { return false; }
+}
+/* 원격에서 exp:·gexp:·ask:notice만 병합한다(syncMergeMetaOnly). 풀이 기록은 절대 덮지 않는다. */
+function noticeApplyMeta(P) {
+  var curRef0 = (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
+  var prevExp = curRef0 ? (EXPLAINS[curRef0] || '') : '';
+  var prevGem = curRef0 ? (GEMINIS[curRef0] || '') : '';
+  var changed = syncMergeMetaOnly(P);
+  if (changed) {
+    try {
+      loadStorage();
+      try { syncRefreshListMix(); } catch (e5) {}
+      if (S.screen === 'q') {
+        S.picked = pickOf(curRef0);
+        if (curRef0 && ((EXPLAINS[curRef0] || '') !== prevExp || (GEMINIS[curRef0] || '') !== prevGem)) {
+          render();
+          applyReveal(false);
+        }
+      }
+    } catch (e) {}
+  }
+  noticeRefresh();
+  return changed;
+}
+/* 가벼운 원격 확인: 탭이 보일 때만(visibilitychange·focus + 60초 간격), progress.js?t=를 받아
+   exp:·gexp:·ask:notice만 반영한다. 풀이 기록 교체(syncApplyRemote)는 하지 않는다. */
+function noticeCheckRemote(reason) {
+  if (typeof fetch !== 'function') return;
+  if (NOTICE.checking || noticeIsHidden()) return;
+  if (UPD && UPD.checking && SYNC_MODE === 'phone') return;
+  var now = Date.now();
+  if (reason !== 'force' && now - NOTICE.lastCheck < NOTICE_MIN_GAP) return;
+  NOTICE.checking = true;
+  NOTICE.lastCheck = now;
+  syncFetchProgressParsed().then(function (P) {
+    NOTICE.checking = false;
+    NOTICE.lastCheck = Date.now();
+    if (!P) return;
+    try { noticeApplyMeta(P); } catch (e) {}
+  }).catch(function () { NOTICE.checking = false; });
+}
+function noticeInit() {
+  try { noticeRefresh(); } catch (e0) {}
+  try {
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        if (!noticeIsHidden()) noticeCheckRemote('visible');
+      });
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', function () { noticeCheckRemote('focus'); });
+    }
+    if (typeof setInterval === 'function') {
+      NOTICE.timer = setInterval(function () {
+        if (!noticeIsHidden()) noticeCheckRemote('timer');
+      }, NOTICE_INTERVAL);
+    }
+  } catch (e1) {}
+}
+/* ---------- 피클 작업 완료 알림(ask:notice) 끝 ---------- */
 
 /* ---------- 문제 기록 초기화 ----------
    지우는 것: 채점(ref='o'/'x')·고른 보기(p:<ref>='0'~'4')·답안 초안·이어서 보기 위치.
@@ -2742,6 +3042,32 @@ function ghBuildSnapshot(local, remotes) {
       if (rs[k]) sts[k] = String(rs[k]);
     }
   }
+  /* ask:notice(피클 작업 완료 알림)는 id 기준 합집합 — 올리기로 다른 곳의 알림이 사라지지 않게 */
+  var nraws = [];
+  if (vals['ask:notice'] != null) nraws.push(String(vals['ask:notice']));
+  for (var n1 = 0; n1 < order.length; n1++) {
+    var nv = (order[n1] && order[n1].values) || {};
+    if (nv['ask:notice'] != null) nraws.push(String(nv['ask:notice']));
+  }
+  if (nraws.length) {
+    var nu = nraws[0];
+    for (var n2 = 1; n2 < nraws.length; n2++) nu = askNoticeUnion(nu, nraws[n2]);
+    if (String(vals['ask:notice'] || '') !== nu) {
+      vals['ask:notice'] = nu;
+      var nstamp = '';
+      for (var n3 = 0; n3 < order.length; n3++) {
+        var nst = (order[n3] && order[n3].stamps) || {};
+        if (nst['ask:notice'] && syncStampMs(nst['ask:notice']) > syncStampMs(nstamp)) nstamp = String(nst['ask:notice']);
+      }
+      if (!nstamp) nstamp = syncNowIso();
+      sts['ask:notice'] = nstamp;
+    } else if (vals['ask:notice'] != null && !sts['ask:notice']) {
+      for (var n4 = 0; n4 < order.length; n4++) {
+        var nst2 = (order[n4] && order[n4].stamps) || {};
+        if (nst2['ask:notice']) { sts['ask:notice'] = String(nst2['ask:notice']); break; }
+      }
+    }
+  }
   var bestReset = vals['sync:reset'] ? String(vals['sync:reset']) : '';
   for (var j2 = 0; j2 < order.length; j2++) {
     var rr2 = order[j2] || {};
@@ -3719,6 +4045,7 @@ function init() {
   render();
   syncInitFromRemote();
   updInit();
+  noticeInit();
 }
 if (document.getElementById('app')) init();
 else document.addEventListener('DOMContentLoaded', init);
