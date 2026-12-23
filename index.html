@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-wide data-font="m">
+<html lang="ko" data-wide data-font="m" data-fontface="pretendard">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261223T232435";
+window.BUILD_ID = "20261224T000142";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -352,7 +352,12 @@ window.BUILD_ID = "20261223T232435";
   --amber-solid: #7A4E00;
   --radius: 20px;
   --radius-s: 12px;
+  --font-sans: "Pretendard", system-ui, -apple-system, sans-serif;
 }
+/* 글꼴 선택(html[data-fontface])에 따라 전역 글꼴을 바꾼다. code·pre.code 고정폭 글꼴은 그대로 둔다. */
+html[data-fontface="pretendard"] { --font-sans: "Pretendard", system-ui, -apple-system, sans-serif; }
+html[data-fontface="noto"] { --font-sans: "Noto Sans KR", system-ui, -apple-system, sans-serif; }
+html[data-fontface="nanumneo"] { --font-sans: "NanumSquareNeo", "NanumSquare Neo", "NanumSquareNeo-Variable", system-ui, -apple-system, sans-serif; }
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: #101114;
@@ -381,7 +386,7 @@ html, body { margin: 0; padding: 0; }
 body {
   background: var(--ground);
   color: var(--text);
-  font-family: Pretendard, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
   word-break: keep-all;
@@ -389,13 +394,13 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 button { font: inherit; color: inherit; }
+button, input, select, textarea { font-family: var(--font-sans); }
 h1, h2, p { margin: 0; }
 [hidden] { display: none !important; }
-button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 #app { max-width: 760px; margin: 0 auto; padding: 0 16px calc(40px + env(safe-area-inset-bottom)); }
-#app.has-bottom-nav { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 
 /* ---------- top bar ---------- */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; background: var(--ground); padding: 10px 0 8px; }
@@ -438,11 +443,9 @@ body.has-updbar .topbar { top: var(--updbar-h, 44px); }
 .nt-x { flex: none; width: 36px; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--quiet); font-size: 1.1rem; font-weight: 800; line-height: 1; cursor: pointer; }
 .nt-x:active { background: var(--fill); }
 .nt-more { padding: 6px 6px 2px; font-size: .76rem; font-weight: 700; color: var(--quiet); text-align: right; }
-/* 문제 화면(하단 이동 버튼 있음)에서는 그 위로 올린다(토스트는 body에 붙으므로 #app의 형제) */
-#app.has-bottom-nav ~ .noticetoast { bottom: calc(88px + env(safe-area-inset-bottom)); }
+/* 문제 이동 버튼이 본문 흐름 안으로 올라와 더 이상 토스트를 위로 피할 필요가 없다 */
 @media (max-width: 640px) {
   .noticetoast { left: 8px; right: 8px; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; }
-  #app.has-bottom-nav ~ .noticetoast { bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
 /* ---------- 피클 작업 완료 알림(ask:notice) 끝 ---------- */
 
@@ -470,6 +473,37 @@ body.has-updbar .topbar { top: var(--updbar-h, 44px); }
 .segbtn { flex: 1; min-height: 48px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--fill); font-size: .9rem; font-weight: 700; white-space: nowrap; cursor: pointer; transition: transform .12s ease-out; }
 .segbtn.on { background: var(--key); color: var(--on-key); }
 .segbtn:active { transform: scale(.96); }
+/* ---------- 글씨 크기 · 글꼴 드롭다운 ---------- */
+.fontpref-row { display: flex; align-items: center; gap: 12px; }
+.fontpref-item { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.fontpref-label { flex: none; font-size: .9rem; font-weight: 800; color: var(--text); white-space: nowrap; }
+.fontpref-sel {
+  flex: 1 1 auto; min-width: 0; width: 100%; min-height: 44px;
+  padding: 0 34px 0 12px;
+  border: 1.5px solid var(--line); border-radius: 12px;
+  background-color: var(--card); color: var(--text);
+  font-size: .88rem; font-weight: 700;
+  text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%236B7078' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 11px center; background-size: 12px 8px;
+  cursor: pointer;
+}
+.fontpref-sel:hover { border-color: var(--quiet); }
+.fontpref-sel option { color: var(--text); background: var(--card); }
+.fontpref-div { flex: none; align-self: stretch; width: 1px; min-height: 36px; background: var(--line); }
+@media (prefers-color-scheme: dark) {
+  .fontpref-sel {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23B6BAC4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+@media (max-width: 520px) {
+  .fontpref-row { flex-direction: column; align-items: stretch; gap: 10px; }
+  .fontpref-item { flex: none; }
+  .fontpref-div { width: 100%; height: 1px; min-height: 0; }
+  .fontpref-sel { padding: 0 28px 0 10px; background-position: right 9px center; }
+}
+/* ---------- 글씨 크기 · 글꼴 드롭다운 끝 ---------- */
 .setting .setting-note { margin: 0 0 10px; font-size: .82rem; color: var(--quiet); line-height: 1.5; }
 .ghrow { display: flex; gap: 8px; margin-top: 10px; }
 .ghrow .searchinput { flex: 1; min-width: 0; }
@@ -731,8 +765,9 @@ table.mdtable th { background: var(--fill); font-weight: 800; white-space: nowra
 summary { font-weight: 700; cursor: pointer; }
 .fbtext { margin-top: 6px; color: var(--text); font-size: .92rem; line-height: 1.55; white-space: pre-wrap; }
 
-/* ---------- bottom nav ---------- */
-.bottomnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--ground); padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
+/* ---------- 문제 이동(이전 문제 · 다음 문제): 화면 하단 고정이 아니라 본문 흐름 안,
+   '다시 볼 문제로 표시' 바로 아래에 나란히 둔다(#app 안쪽 폭과 정렬) ---------- */
+.bottomnav { margin-top: 14px; }
 .bn-inner { display: flex; gap: 10px; max-width: 728px; margin: 0 auto; }
 .bn-btn { flex: 1; min-height: 54px; border: 0; border-radius: 14px; background: var(--card); font-size: 1rem; font-weight: 800; cursor: pointer; transition: transform .12s ease-out; }
 .bn-btn.key { background: var(--key); color: var(--on-key); }
@@ -744,8 +779,8 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="chunks/index.js?v=20261223T232435"></script>
-<script src="progress.js?v=20261223T232435"></script>
+<script src="chunks/index.js?v=20261224T000142"></script>
+<script src="progress.js?v=20261224T000142"></script>
 <script>
 /* 나눠 불러오기(lazy): 처음에는 가벼운 목차(window.EXAM_INDEX)만 받고, 문제 본문은 선택한
    과목·회차·세트의 조각(chunks/*.json)을 그때그때 받으며, 그림(figs/*.png)은 문제 화면에 들어갈 때만 부른다. */
@@ -842,13 +877,30 @@ var CHUNK_STATE = {};    // 조각 id → 1(불러옴)
 var CHUNK_PROMISE = {};  // 조각 id → 받는 중인 Promise
 var S = {
   screen: 'home', exam: null, mode: 'topic', ctx: null, list: [], idx: 0,
-  revealed: false, picked: null, font: 'm', query: '', searchMsg: '',
+  revealed: false, picked: null, font: 'm', fontFace: 'pretendard', query: '', searchMsg: '',
   searchResults: null, searchTruncated: false, menuScroll: 0, listScroll: 0,
   drafts: {}, ghMsg: '', ghErr: false, ghBusy: false, resetAsk: false, resetMsg: '',
   loading: '', loadErr: '', loadToken: 0,
   askGemOpen: false, askGemOpenRef: '', askGemText: '', askGemMsg: '', askGemErr: false, askGemMsgRef: '',
   listMsg: '', listMsgErr: false, listMsgCtx: ''
 };
+
+/* ---------- 글꼴 3종: CSS는 지금 고른 글꼴 것만 필요할 때 한 번 받는다(안 쓰는 글꼴은 내려받지 않음) ----------
+   - 프리텐다드: Pretendard (jsDelivr 정적 CSS, family "Pretendard")
+   - Noto Sans KR: Google Fonts CSS (family "Noto Sans KR")
+   - 나눔스퀘어 네오: jsDelivr npm nanumsquareneo@0.0.5 CSS (family "NanumSquareNeo", 굵기 100~800) */
+var FONT_FACE_CSS = {
+  pretendard: 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css',
+  noto: 'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap',
+  nanumneo: 'https://cdn.jsdelivr.net/npm/nanumsquareneo@0.0.5/nanumsquareneo.css'
+};
+var FONT_FACE_STACK = {
+  pretendard: "'Pretendard', system-ui, sans-serif",
+  noto: "'Noto Sans KR', system-ui, sans-serif",
+  nanumneo: "'NanumSquareNeo', 'NanumSquare Neo', system-ui, sans-serif"
+};
+var FONT_FACE_LABEL = { pretendard: '프리텐다드', noto: 'Noto Sans KR', nanumneo: '나눔스퀘어 네오' };
+var FONT_FACES = ['pretendard', 'noto', 'nanumneo'];
 
 /* ---------- helpers ---------- */
 function esc(s) {
@@ -1075,7 +1127,7 @@ function missingChunks(ids) {
 }
 
 function loadStorage() {
-  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; GEMINIS = {}; NOTES = {}; ANALYSIS = {}; MIXES = {}; S.font = 'm';
+  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; GEMINIS = {}; NOTES = {}; ANALYSIS = {}; MIXES = {}; S.font = 'm'; S.fontFace = 'pretendard';
   try {
     var n = LS.length;
     for (var i = 0; i < n; i++) {
@@ -1084,6 +1136,8 @@ function loadStorage() {
       var v = LS.getItem(k);
       if (k === 'pref:font') {
         if (v === 's' || v === 'm' || v === 'l') S.font = v;
+      } else if (k === 'pref:fontface') {
+        if (v === 'pretendard' || v === 'noto' || v === 'nanumneo') S.fontFace = v;
       } else if (k.indexOf('b:') === 0) {
         var r = k.slice(2);
         if (v === '1' && ITEMS[r]) BOOKS[r] = 1;
@@ -1234,7 +1288,7 @@ function syncNextUpdated(existing) {
   try { return new Date(ms).toISOString(); } catch (e) { return syncNowIso(); }
 }
 /* 스냅샷으로 통째로 바꾸는 키 = 풀이 기록(채점 f:/s:/ef:/es:, 고른 보기 p:, 다시 볼 문제 b:,
-   도표 연결 exp:, 제미나이 이미지 연결 gexp:, 목록 섞기 시드 mix:). 기기 전용·공용 아닌 키(pref:font, gh:*, note:*, ask:*,
+   도표 연결 exp:, 제미나이 이미지 연결 gexp:, 목록 섞기 시드 mix:). 기기 전용·공용 아닌 키(pref:font, pref:fontface, gh:*, note:*, ask:*,
    skip_key 대상)는 건드리지 않는다. */
 function syncReplaceKey(k) {
   if (!k || syncSkipKey(k)) return false;
@@ -1293,7 +1347,7 @@ function syncMergeMetaOnly(P) {
 }
 /* 원격 progress.js 스냅샷(최종본)으로 로컬 풀이 기록을 통째로 교체한다.
    - 원격에 없는 로컬 풀이 기록 키는 지우고, 원격에 있는 키는 그 값 그대로 쓴다(빈 값 '' tombstone 포함).
-   - sync:meta의 기록 키 stamp는 원격 것으로 바꾸고, 나머지 키(pref:font·ask:* 등)의 stamp는 그대로 둔다.
+   - sync:meta의 기록 키 stamp는 원격 것으로 바꾸고, 나머지 키(pref:font·pref:fontface·ask:* 등)의 stamp는 그대로 둔다.
    - 마지막 반영 시각(sync:meta.updated)을 원격 updated로 올린다. */
 function syncReplaceRecords(P, remoteUpdated) {
   var rv = (P && P.values && typeof P.values === 'object') ? P.values : {};
@@ -1751,7 +1805,7 @@ function noticeInit() {
    지우는 것: 채점(ref='o'/'x')·고른 보기(p:<ref>='0'~'4')·답안 초안·이어서 보기 위치.
    남기는 것: 해설 도표 연결(exp:<ref>), 도표 파일(explain/*.png), 해설 데이터,
               요약노트 연결(note:<ref>), 요약노트 발췌(notes/*.png),
-              다시 볼 문제 표시(b:<ref>), ask:*(설명 요청·모니터링·마지막 문제), pref:font, gh:토큰, sync:meta.
+              다시 볼 문제 표시(b:<ref>), ask:*(설명 요청·모니터링·마지막 문제), pref:font, pref:fontface, gh:토큰, sync:meta.
    지운 키는 removeItem 하지 않고 빈 값 '' + 새 stamp로 남긴다. 그 스냅샷을 'GitHub에 올리기'로 올리면
    다른 기기도 통째로 교체되어 빈 값이 남는다(옛 채점 기록이 되살아나지 않는다). */
 function resetProblemKeys() {
@@ -1840,7 +1894,7 @@ function resetModalHtml() {
 /* ---------- 과목 항목만 초기화: ctx.mode === 'topic'의 문제들(refs)에 해당하는 풀이 기록만 빈 값 tombstone으로 ----------
    지우는 것(이 항목 문제만): 채점(ref='o'/'x'), 고른 보기(p:<ref>='0'~'4'), 답안 초안(S.drafts[ref]), 이어서 보기(SS 'last'가 이 항목이면).
    남기는 것: 다른 항목 기록, 해설 도표 연결(exp:), 제미나이 이미지(gexp:), 틀린문제 분석(anal:), 다시 볼 문제(b:),
-              목록 섞기 시드(mix:), ask:*, pref:font, gh:토큰, sync:meta.
+              목록 섞기 시드(mix:), ask:*, pref:font, pref:fontface, gh:토큰, sync:meta.
    지운 키는 빈 값 '' + 새 stamp로 남기고 sync:reset도 새 시각으로 올려, 이 스냅샷을 올리면 다른 기기가
    (풀이 수가 줄었는데도) 그대로 적용해 이 항목만 비워지게 한다. */
 function topicRefsOf(ctx) {
@@ -2362,9 +2416,20 @@ function examCard(exam, name, count, sub, st) {
     '<span class="ec-prog">' + prog + '</span>' +
     '</button>';
 }
-function fontBtn(v, label) {
-  var on = S.font === v;
-  return '<button type="button" class="segbtn' + (on ? ' on' : '') + '" data-act="font" data-v="' + v + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + label + '</button>';
+function fontSizeOptionsHtml() {
+  var opts = [['s', '보통'], ['m', '크게'], ['l', '아주 크게']], h = '', i;
+  for (i = 0; i < opts.length; i++) {
+    h += '<option value="' + opts[i][0] + '"' + (S.font === opts[i][0] ? ' selected' : '') + '>' + opts[i][1] + '</option>';
+  }
+  return h;
+}
+function fontFaceOptionsHtml() {
+  var h = '', i, v;
+  for (i = 0; i < FONT_FACES.length; i++) {
+    v = FONT_FACES[i];
+    h += '<option value="' + v + '" style="font-family:' + FONT_FACE_STACK[v] + '"' + (S.fontFace === v ? ' selected' : '') + '>' + FONT_FACE_LABEL[v] + '</option>';
+  }
+  return h;
 }
 function tabBtn(mode, label) {
   var on = S.mode === mode;
@@ -2548,8 +2613,13 @@ function viewHome() {
       '<span class="ec-prog">' + yprog + '</span>' +
       '</button>';
   }
-  html += '<section class="setting"><div class="setting-title">글씨 크기</div><div class="seg" role="group" aria-label="글씨 크기">' +
-    fontBtn('s', '보통') + fontBtn('m', '크게') + fontBtn('l', '아주 크게') + '</div></section>';
+  html += '<section class="setting"><div class="fontpref-row">' +
+    '<label class="fontpref-item" for="sel-font"><span class="fontpref-label">글씨 크기</span>' +
+    '<select id="sel-font" class="fontpref-sel" data-act="font-sel" aria-label="글씨 크기">' + fontSizeOptionsHtml() + '</select></label>' +
+    '<span class="fontpref-div" aria-hidden="true"></span>' +
+    '<label class="fontpref-item" for="sel-fontface"><span class="fontpref-label">글꼴</span>' +
+    '<select id="sel-fontface" class="fontpref-sel" data-act="fontface-sel" aria-label="글꼴">' + fontFaceOptionsHtml() + '</select></label>' +
+    '</div></section>';
   html += ghSectionHtml();
   html += resetSectionHtml(); // 문제 기록 초기화
   html += '<div class="fineprint">' +
@@ -2901,6 +2971,12 @@ function viewQuestion() {
     '<button type="button" id="bookbtn" class="btn-book' + (BOOKS[ref] ? ' on' : '') + '" data-act="book" aria-pressed="' + (BOOKS[ref] ? 'true' : 'false') + '">' + (BOOKS[ref] ? '다시 볼 문제에서 빼기' : '다시 볼 문제로 표시') + '</button>' +
     '</section>';
 
+  /* 이전 문제 · 다음 문제: '다시 볼 문제로 표시' 바로 아래 본문 흐름에 나란히(고정 하단바 아님) */
+  html += '<nav class="bottomnav" aria-label="문제 이동"><div class="bn-inner">' +
+    '<button type="button" class="bn-btn" data-act="prev"' + (S.idx === 0 ? ' disabled' : '') + '>이전 문제</button>' +
+    '<button type="button" class="bn-btn key" data-act="next"' + (S.idx === S.list.length - 1 ? ' disabled' : '') + '>다음 문제</button>' +
+    '</div></nav>';
+
   if (EXPLAINS[ref]) {
     html += '<section class="explainbox" id="explainbox" aria-label="피클 설명 도표"' + boxHidden + '>' +
       '<div class="explain-title">피클이 그린 설명 도표</div>' +
@@ -2937,10 +3013,6 @@ function viewQuestion() {
       '</section>';
   }
 
-  html += '<nav class="bottomnav" aria-label="문제 이동"><div class="bn-inner">' +
-    '<button type="button" class="bn-btn" data-act="prev"' + (S.idx === 0 ? ' disabled' : '') + '>이전 문제</button>' +
-    '<button type="button" class="bn-btn key" data-act="next"' + (S.idx === S.list.length - 1 ? ' disabled' : '') + '>다음 문제</button>' +
-    '</div></nav>';
   return html;
 }
 
@@ -2976,6 +3048,8 @@ function render() {
   holdAsk();
   app.innerHTML = html + (S.resetAsk ? resetModalHtml() : '');
   document.documentElement.setAttribute('data-font', S.font);
+  document.documentElement.setAttribute('data-fontface', S.fontFace);
+  loadFontFaceCss(S.fontFace);
   app.className = (S.screen === 'q' && !S.loading) ? 'has-bottom-nav' : '';
 }
 
@@ -4511,12 +4585,32 @@ function setFont(v) {
   document.documentElement.setAttribute('data-font', v);
   try { LS.setItem('pref:font', v); } catch (e) {}
   stampSyncKey('pref:font');
-  var btns = document.querySelectorAll('[data-act="font"]');
-  for (var i = 0; i < btns.length; i++) {
-    var on = btns[i].getAttribute('data-v') === v;
-    btns[i].classList.toggle('on', on);
-    btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
+  var sel = document.getElementById('sel-font');
+  if (sel && sel.value !== v) sel.value = v;
+}
+function normFontFace(v) { return (v === 'noto' || v === 'nanumneo') ? v : 'pretendard'; }
+/* 고른 글꼴의 stylesheet <link>만 한 번 붙인다(이미 붙인 글꼴은 다시 쓰고, 안 고른 글꼴은 받지 않는다) */
+function loadFontFaceCss(v) {
+  v = normFontFace(v);
+  if (typeof document === 'undefined' || !document || !document.createElement) return;
+  if (document.querySelector && document.querySelector('link[data-fontface-css="' + v + '"]')) return;
+  var head = document.head || (document.getElementsByTagName ? document.getElementsByTagName('head')[0] : null);
+  if (!head || !head.appendChild) return;
+  var ln = document.createElement('link');
+  ln.setAttribute('rel', 'stylesheet');
+  ln.setAttribute('href', FONT_FACE_CSS[v]);
+  ln.setAttribute('data-fontface-css', v);
+  head.appendChild(ln);
+}
+function setFontFace(v) {
+  if (v !== 'pretendard' && v !== 'noto' && v !== 'nanumneo') return;
+  S.fontFace = v;
+  document.documentElement.setAttribute('data-fontface', v);
+  loadFontFaceCss(v);
+  try { LS.setItem('pref:fontface', v); } catch (e) {}
+  stampSyncKey('pref:fontface');
+  var sel = document.getElementById('sel-fontface');
+  if (sel && sel.value !== v) sel.value = v;
 }
 function doSearch() {
   var inp = document.getElementById('searchinput');
@@ -4634,8 +4728,6 @@ function onClick(e) {
     askGemCancelBox();
   } else if (act === 'figzoom') {
     toggleFigZoom(el);
-  } else if (act === 'font') {
-    setFont(el.getAttribute('data-v'));
   } else if (act === 'resetask') {
     S.resetAsk = true; S.resetMsg = ''; render();
   } else if (act === 'resetcancel') {
@@ -4660,10 +4752,17 @@ function onInput(e) {
     S.askGemText = String(e.target.value || '');
   }
 }
+function onChange(e) {
+  var t = e.target;
+  if (!t || !t.id) return;
+  if (t.id === 'sel-font') setFont(String(t.value));
+  else if (t.id === 'sel-fontface') setFontFace(String(t.value));
+}
 function bindEvents() {
   app.addEventListener('click', onClick);
   app.addEventListener('submit', onSubmit);
   app.addEventListener('input', onInput);
+  app.addEventListener('change', onChange);
 }
 
 /* ---------- init ---------- */
@@ -4677,6 +4776,8 @@ function init() {
   buildIndices();
   loadStorage();
   document.documentElement.setAttribute('data-font', S.font);
+  document.documentElement.setAttribute('data-fontface', S.fontFace);
+  loadFontFaceCss(S.fontFace);
   bindEvents();
   render();
   syncInitFromRemote();
