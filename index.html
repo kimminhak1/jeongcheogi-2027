@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261223T210456";
+window.BUILD_ID = "20261223T210835";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -673,8 +673,8 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="chunks/index.js?v=20261223T210456"></script>
-<script src="progress.js?v=20261223T210456"></script>
+<script src="chunks/index.js?v=20261223T210835"></script>
+<script src="progress.js?v=20261223T210835"></script>
 <script>
 /* 나눠 불러오기(lazy): 처음에는 가벼운 목차(window.EXAM_INDEX)만 받고, 문제 본문은 선택한
    과목·회차·세트의 조각(chunks/*.json)을 그때그때 받으며, 그림(figs/*.png)은 문제 화면에 들어갈 때만 부른다. */
@@ -1510,13 +1510,16 @@ function noticeOpenRef(ref) {
 }
 function noticeMarkup(unseen) {
   var show = unseen.slice(0, NOTICE_SHOW_MAX), more = unseen.length - show.length;
-  var h = '<div class="nt-head"><span class="nt-title">피클 작업 완료</span>' +
+  var hasStart = false;
+  for (var j = 0; j < show.length; j++) { if (show[j].kind === 'start') { hasStart = true; break; } }
+  var h = '<div class="nt-head"><span class="nt-title">' + (hasStart ? '피클 작업 알림' : '피클 작업 완료') + '</span>' +
     (unseen.length > 1 ? '<span class="nt-badge">' + unseen.length + '건</span>' : '') + '</div><div class="nt-list">';
   for (var i = 0; i < show.length; i++) {
     var it = show[i];
+    var ico = it.kind === 'gemini' ? '✨' : (it.kind === 'start' ? '⏳' : '✅');
     h += '<div class="nt-row" data-kind="' + esc(it.kind) + '">' +
       '<button type="button" class="nt-body" data-notice="open" data-nid="' + esc(it.id) + '" data-nref="' + esc(it.ref) + '">' +
-      '<span class="nt-ico" aria-hidden="true">' + (it.kind === 'gemini' ? '✨' : '✅') + '</span>' +
+      '<span class="nt-ico" aria-hidden="true">' + ico + '</span>' +
       '<span class="nt-label">' + esc(it.label || it.ref || '작업 완료') + '</span>' +
       '<span class="nt-arrow" aria-hidden="true">›</span></button>' +
       '<button type="button" class="nt-x" data-notice="dismiss" data-nid="' + esc(it.id) + '" aria-label="이 알림 닫기">×</button>' +
