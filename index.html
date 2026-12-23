@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261224T051606";
+window.BUILD_ID = "20261224T055418";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -350,6 +350,14 @@ window.BUILD_ID = "20261224T051606";
   --green-solid: #0E7A43;
   --red-solid: #B3261E;
   --amber-solid: #7A4E00;
+  --gauge-track: var(--fill);
+  --gauge-line: var(--line);
+  --gauge-fill: #5B9BF0;
+  --gauge-num: #111214;
+  --gauge-num-shadow: none;
+  --gauge-done: #C62828;
+  --gauge-done-on: #FFFFFF;
+  --gauge-done-line: #B3261E;
   --radius: 20px;
   --radius-s: 12px;
   --font-sans: "Pretendard", system-ui, -apple-system, sans-serif;
@@ -375,6 +383,12 @@ html[data-fontface="nanumneo"] { --font-sans: "NanumSquareNeo", "NanumSquare Neo
     --red-bg: #3A1D1B;
     --amber: #F2C14E;
     --amber-bg: #3A2E12;
+    --gauge-fill: #2563EB;
+    --gauge-num: #FFFFFF;
+    --gauge-num-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+    --gauge-done: #DC2626;
+    --gauge-done-on: #FFFFFF;
+    --gauge-done-line: #EF4444;
   }
 }
 /* ---------- UI 테마(html[data-theme]): default는 기존 디자인 그대로, 나머지 4가지는 CSS 변수 재정의 ---------- */
@@ -396,6 +410,14 @@ html[data-theme="liquid"] {
   --red-bg: rgba(248, 113, 113, .20);
   --amber: #F7CC66;
   --amber-bg: rgba(245, 180, 60, .18);
+  --gauge-track: rgba(255, 255, 255, .16);
+  --gauge-line: rgba(255, 255, 255, .30);
+  --gauge-fill: #4F46E5;
+  --gauge-num: #FFFFFF;
+  --gauge-num-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+  --gauge-done: #DC2626;
+  --gauge-done-on: #FFFFFF;
+  --gauge-done-line: #FF6B6B;
 }
 html[data-theme="liquid"] body {
   min-height: 100vh;
@@ -457,6 +479,14 @@ html[data-theme="paper"] {
   --red-bg: #FBEAE8;
   --amber: #7A4E00;
   --amber-bg: #FFF3D6;
+  --gauge-track: var(--fill);
+  --gauge-line: var(--line);
+  --gauge-fill: #7D9BCE;
+  --gauge-num: #1C1F26;
+  --gauge-num-shadow: none;
+  --gauge-done: #C62828;
+  --gauge-done-on: #FFFFFF;
+  --gauge-done-line: #B3261E;
 }
 html[data-theme="paper"] .examcard,
 html[data-theme="paper"] .setting,
@@ -492,6 +522,14 @@ html[data-theme="softdark"] {
   --red-bg: #3A1D1B;
   --amber: #F2C14E;
   --amber-bg: #3A2E12;
+  --gauge-track: #283041;
+  --gauge-line: #3B475C;
+  --gauge-fill: #2563EB;
+  --gauge-num: #FFFFFF;
+  --gauge-num-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+  --gauge-done: #DC2626;
+  --gauge-done-on: #FFFFFF;
+  --gauge-done-line: #FF6B6B;
 }
 html[data-theme="softdark"] .examcard,
 html[data-theme="softdark"] .setting,
@@ -522,6 +560,14 @@ html[data-theme="neocbt"] {
   --red-bg: #3A1D1B;
   --amber: #F2C14E;
   --amber-bg: #3A2E12;
+  --gauge-track: #233032;
+  --gauge-line: #3A5154;
+  --gauge-fill: #047857;
+  --gauge-num: #FFFFFF;
+  --gauge-num-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+  --gauge-done: #DC2626;
+  --gauge-done-on: #FFFFFF;
+  --gauge-done-line: #FF6B6B;
 }
 html[data-theme="neocbt"] .examcard,
 html[data-theme="neocbt"] .setting,
@@ -739,6 +785,19 @@ body.has-updbar .topbar { top: var(--updbar-h, 44px); }
 .pill.green { background: var(--green-bg); color: var(--green); }
 .pill.red { background: var(--red-bg); color: var(--red); }
 .pill.plain { background: var(--fill); color: var(--quiet); }
+/* ---------- 과목 항목 진도 게이지(주요항목별): 푼 문항 ÷ 전체 문항, 100% 달성하면 빨간색 ---------- */
+.row-topic { flex-wrap: nowrap; }
+.tprog { position: relative; flex: none; width: 220px; height: 32px; border-radius: 999px; overflow: hidden; background: var(--gauge-track); border: 1.5px solid var(--gauge-line); }
+.tprog-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 999px; background: var(--gauge-fill); }
+.tprog-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .82rem; font-weight: 800; line-height: 1; letter-spacing: .01em; pointer-events: none; color: var(--gauge-num); text-shadow: var(--gauge-num-shadow, none); }
+.tprog.done { border-width: 2px; border-color: var(--gauge-done-line); }
+.tprog.done .tprog-fill { background: var(--gauge-done); }
+.tprog.done .tprog-num { color: var(--gauge-done-on); }
+@media (max-width: 560px) {
+  .row-topic { flex-wrap: wrap; row-gap: 8px; }
+  .row-topic .tprog { flex: 1 0 100%; width: 100%; height: 34px; }
+}
+/* ---------- 과목 항목 진도 게이지 끝 ---------- */
 
 /* ---------- list ---------- */
 .listhead { margin: 8px 2px 14px; }
@@ -1004,8 +1063,8 @@ html[data-theme="liquid"] .autonextbar { backdrop-filter: blur(14px); -webkit-ba
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="chunks/index.js?v=20261224T051606"></script>
-<script src="progress.js?v=20261224T051606"></script>
+<script src="chunks/index.js?v=20261224T055418"></script>
+<script src="progress.js?v=20261224T055418"></script>
 <script>
 /* 나눠 불러오기(lazy): 처음에는 가벼운 목차(window.EXAM_INDEX)만 받고, 문제 본문은 선택한
    과목·회차·세트의 조각(chunks/*.json)을 그때그때 받으며, 그림(figs/*.png)은 문제 화면에 들어갈 때만 부른다. */
@@ -2725,6 +2784,20 @@ function tabBtn(mode, label) {
   var on = S.mode === mode;
   return '<button type="button" class="tab' + (on ? ' on' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-act="tab" data-mode="' + mode + '">' + label + '</button>';
 }
+/* 과목 항목 진도 퍼센트: 푼 문항 ÷ 전체 문항. done < total이면 아무리 가까워도 99%까지만, 다 풀었을 때만 100%. */
+function topicPct(st) {
+  if (!st || !st.total || !st.solved) return 0;
+  if (st.solved >= st.total) return 100;
+  return Math.min(99, Math.floor((st.solved / st.total) * 100));
+}
+function topicGaugeHtml(st) {
+  var pct = topicPct(st);
+  var done = pct === 100 && st.total > 0;
+  return '<span class="tprog' + (done ? ' done' : '') + '" data-pct="' + pct + '" role="img" aria-label="' + (done ? '달성 ' : '진행률 ') + pct + '%">' +
+    '<span class="tprog-fill" style="width:' + pct + '%"></span>' +
+    '<span class="tprog-num" aria-hidden="true">' + pct + '%</span>' +
+    '</span>';
+}
 function topicRow(exam, t) {
   var refs = TOPIC_LIST[exam][t.code] || [];
   var st = statsRefs(refs);
@@ -2733,10 +2806,11 @@ function topicRow(exam, t) {
   var sub = t.count + '문항';
   if (disabled) sub += ' · 기출 없음';
   else if (st.solved) sub += ' · 푼 ' + st.solved + ' · 맞힘 ' + st.correct;
-  return '<button type="button" class="row' + (disabled ? ' off' : '') + '"' +
+  return '<button type="button" class="row row-topic' + (disabled ? ' off' : '') + '"' +
     (disabled ? ' disabled' : ' data-act="topic" data-code="' + esc(t.code) + '"') + '>' +
     '<span class="row-l"><span class="row-title">' + (oos ? '<span class="pill amber">범위 외</span> ' : '') + esc(t.name) + '</span>' +
     '<span class="row-sub">' + esc(sub) + '</span></span>' +
+    topicGaugeHtml(st) +
     '</button>';
 }
 function qRow(ref, idx) {
