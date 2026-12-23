@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261224T024627";
+window.BUILD_ID = "20261224T042246";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -883,6 +883,24 @@ pre.code { margin: 12px 0 0; padding: 14px; border-radius: 12px; background: var
 .explainbox { margin-top: 16px; padding: 14px 12px 12px; background: var(--card); border-radius: var(--radius); }
 .explain-title { margin: 0 4px 10px; font-size: .82rem; font-weight: 700; color: var(--quiet); }
 .explain-img { display: block; width: 100%; height: auto; border-radius: var(--radius-s); }
+/* ---------- 제미나이 질문·답변 카드(#gqabox): 5종 UI 테마 변수(--card/--fill/--line/--text/--quiet/--key) 호환 ---------- */
+.gqabox .gqa-item { margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--fill); }
+.gqabox .gqa-item:first-of-type { margin-top: 0; }
+.gqabox .gqa-q { display: block; font-size: .95rem; font-weight: 800; line-height: 1.45; color: var(--text); }
+.gqabox .gqa-meta { display: block; margin-top: 4px; font-size: .78rem; font-weight: 600; color: var(--quiet); }
+.gqabox .gqa-ans { margin-top: 10px; font-size: .92rem; line-height: 1.65; color: var(--text); }
+.gqabox .gqa-p { margin: 0 0 6px; }
+.gqabox .gqa-p:last-child { margin-bottom: 0; }
+.gqabox .gqa-gap { height: 6px; }
+.gqabox .gqa-h { margin: 10px 0 4px; font-weight: 800; color: var(--key); }
+.gqabox .gqa-li { position: relative; margin: 0 0 4px; padding-left: 14px; }
+.gqabox .gqa-li::before { content: "•"; position: absolute; left: 2px; color: var(--quiet); }
+.gqabox .gqa-ans code { padding: 1px 5px; border-radius: 6px; background: var(--card); font-family: "JetBrains Mono", Pretendard, ui-monospace, monospace; font-size: .88em; }
+.gqabox .gqa-sum { display: flex; flex-direction: column; gap: 2px; min-height: 44px; cursor: pointer; list-style: none; }
+.gqabox .gqa-sum::-webkit-details-marker { display: none; }
+.gqabox .gqa-sum .gqa-q { font-size: .9rem; }
+.gqabox .gqa-old[open] .gqa-ans { margin-top: 8px; }
+.gqabox .gqa-loading { margin: 0 4px; font-size: .86rem; color: var(--quiet); }
 .grading { margin-top: 16px; padding: 16px 18px 18px; background: var(--card); border-radius: var(--radius); }
 .grading.only-book { padding-top: 16px; }
 .grading.only-book .btn-book { margin-top: 0; }
@@ -975,8 +993,8 @@ html[data-theme="liquid"] .autonextbar { backdrop-filter: blur(14px); -webkit-ba
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="chunks/index.js?v=20261224T024627"></script>
-<script src="progress.js?v=20261224T024627"></script>
+<script src="chunks/index.js?v=20261224T042246"></script>
+<script src="progress.js?v=20261224T042246"></script>
 <script>
 /* 나눠 불러오기(lazy): 처음에는 가벼운 목차(window.EXAM_INDEX)만 받고, 문제 본문은 선택한
    과목·회차·세트의 조각(chunks/*.json)을 그때그때 받으며, 그림(figs/*.png)은 문제 화면에 들어갈 때만 부른다. */
@@ -1082,8 +1100,16 @@ var BUILTIN_ANALYSIS = {
   'anal:f:SD.1': 'analysis/f_SD.1.png',
   'anal:f:SD.2': 'analysis/f_SD.2.png'
 };
+var BUILTIN_GQA = {
+  'f:2024-3:14': 'gqa/f_2024_3_14.json'
+};
 var GEMINIS = {}; // 제미나이 학습 요약 이미지(gexp:<ref>) — 피클 도표와 같이 공개 PC 사이트에도 동기화
 var ANALYSIS = {}; // 과목 항목별 틀린문제 종합 분석 이미지(anal:<exam>:<code>) — 공개 PC 사이트에 동기화
+var GQAS = {}; // 제미나이 질문·답변 JSON 연결(gqa:<ref> → gqa/<safe>.json) — 공개 PC 사이트에 동기화
+var GQADATA = {}; // ref → { path, data } 불러온 제미나이 질문·답변 캐시
+var GQALOAD = {}; // ref → 불러오는 중/실패한 경로
+var GQA_SCROLL = ''; // JSON을 기다린 뒤 #gqabox로 스크롤할 ref
+var GQA_MAX_ITEMS = 50;
 var NOTES = {}; // 요약노트 발췌 이미지(note:<ref>) — 이 폰 미니앱 전용, 공개 동기화 제외
 var MIXES = {};
 var SEARCH_CACHE = {};
@@ -1097,7 +1123,7 @@ var S = {
   drafts: {}, ghMsg: '', ghErr: false, ghBusy: false, resetAsk: false, resetMsg: '',
   loading: '', loadErr: '', loadToken: 0,
   askGemOpen: false, askGemOpenRef: '', askGemText: '', askGemMsg: '', askGemErr: false, askGemMsgRef: '',
-  listMsg: '', listMsgErr: false, listMsgCtx: ''
+  listMsg: '', listMsgErr: false, listMsgCtx: '', gqaFocus: ''
 };
 
 /* ---------- 글꼴 3종: CSS는 지금 고른 글꼴 것만 필요할 때 한 번 받는다(안 쓰는 글꼴은 내려받지 않음) ----------
@@ -1281,7 +1307,7 @@ function chunkUrl(id) {
 function assetUrl(u) {
   if (!u || typeof u !== 'string' || !window.BUILD_ID) return u;
   if (u.indexOf('?') >= 0 || u.indexOf('#') >= 0) return u;
-  if (!/^(explain|gemini|figs|analysis)\//.test(u)) return u;
+  if (!/^(explain|gemini|figs|analysis|gqa)\//.test(u)) return u;
   return u + '?v=' + encodeURIComponent(window.BUILD_ID);
 }
 function applyChunkData(id, data) {
@@ -1345,7 +1371,7 @@ function missingChunks(ids) {
 }
 
 function loadStorage() {
-  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; GEMINIS = {}; NOTES = {}; ANALYSIS = {}; MIXES = {}; S.font = 'm'; S.fontFace = 'pretendard'; S.theme = 'default';
+  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; GEMINIS = {}; NOTES = {}; ANALYSIS = {}; GQAS = {}; MIXES = {}; S.font = 'm'; S.fontFace = 'pretendard'; S.theme = 'default';
   try {
     var n = LS.length;
     for (var i = 0; i < n; i++) {
@@ -1378,6 +1404,9 @@ function loadStorage() {
         if (v && /^\d+$/.test(String(v))) MIXES[mck] = String(v);
       } else if (k.indexOf('anal:') === 0) {
         if (v && /^analysis\//.test(String(v))) ANALYSIS[k] = String(v);
+      } else if (k.indexOf('gqa:') === 0) {
+        var qr = k.slice(4);
+        if (v && /^gqa\/[^?#]+\.json$/.test(String(v)) && ITEMS[qr]) GQAS[qr] = String(v);
       } else if (ITEMS[k] && (v === 'o' || v === 'x')) {
         GRADES[k] = v;
       }
@@ -1391,6 +1420,12 @@ function loadStorage() {
   }
   for (var ak in BUILTIN_ANALYSIS) {
     if (Object.prototype.hasOwnProperty.call(BUILTIN_ANALYSIS, ak) && !ANALYSIS[ak]) ANALYSIS[ak] = BUILTIN_ANALYSIS[ak];
+  }
+  /* BUILTIN_GQA(빌드 내장 gqa/*.json) 채우기 — PC 빌드·소스 공용(localStorage 값이 있으면 그쪽 우선) */
+  if (typeof BUILTIN_GQA !== 'undefined') {
+    for (var gqk in BUILTIN_GQA) {
+      if (Object.prototype.hasOwnProperty.call(BUILTIN_GQA, gqk) && ITEMS[gqk] && !GQAS[gqk]) GQAS[gqk] = BUILTIN_GQA[gqk];
+    }
   }
 }
 
@@ -1513,7 +1548,7 @@ function syncNextUpdated(existing) {
 function syncReplaceKey(k) {
   if (!k || syncSkipKey(k)) return false;
   if (k.indexOf('f:') === 0 || k.indexOf('s:') === 0 || k.indexOf('ef:') === 0 || k.indexOf('es:') === 0) return true;
-  if (k.indexOf('p:') === 0 || k.indexOf('b:') === 0 || k.indexOf('exp:') === 0 || k.indexOf('gexp:') === 0 || k.indexOf('anal:') === 0 || k.indexOf('mix:') === 0) return true;
+  if (k.indexOf('p:') === 0 || k.indexOf('b:') === 0 || k.indexOf('exp:') === 0 || k.indexOf('gexp:') === 0 || k.indexOf('anal:') === 0 || k.indexOf('gqa:') === 0 || k.indexOf('mix:') === 0) return true;
   return false;
 }
 /* ---------- 업데이트 주의사항: 구형 기록 덮어쓰기 방지 + 초기화 예외 ----------
@@ -1551,7 +1586,7 @@ function syncMergeMetaOnly(P) {
   var rs = (P && P.stamps && typeof P.stamps === 'object') ? P.stamps : {};
   var changed = 0, touched = [], k, v, cur;
   for (k in rv) if (syncHas(rv, k)) {
-    if (k.indexOf('exp:') !== 0 && k.indexOf('gexp:') !== 0 && k.indexOf('anal:') !== 0) continue;
+    if (k.indexOf('exp:') !== 0 && k.indexOf('gexp:') !== 0 && k.indexOf('anal:') !== 0 && k.indexOf('gqa:') !== 0) continue;
     v = String(rv[k]);
     cur = null;
     try { cur = LS.getItem(k); } catch (e0) {}
@@ -1599,7 +1634,7 @@ function syncSnapshotChanges(P) {
   if (!P || !P.values || typeof P.values !== 'object') return false;
   var lv = localSyncValues(), rv = P.values, k;
   if (syncIgnoreReason(P)) {
-    for (k in rv) if (syncHas(rv, k) && (k.indexOf('exp:') === 0 || k.indexOf('gexp:') === 0 || k.indexOf('anal:') === 0)) {
+    for (k in rv) if (syncHas(rv, k) && (k.indexOf('exp:') === 0 || k.indexOf('gexp:') === 0 || k.indexOf('anal:') === 0 || k.indexOf('gqa:') === 0)) {
       if (String(syncHas(lv, k) ? lv[k] : '') !== String(rv[k])) return true;
     }
     return false;
@@ -1641,12 +1676,13 @@ function syncApplyRemote(P) {
     var curRef0 = (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
     var prevExp = curRef0 ? (EXPLAINS[curRef0] || '') : '';
     var prevGem = curRef0 ? (GEMINIS[curRef0] || '') : '';
+    var prevGqa = curRef0 ? (GQAS[curRef0] || '') : '';
     loadStorage();
     try { syncRefreshListMix(); } catch (e5) {}
     if (S.screen === 'q') {
       S.picked = pickOf(curRef0);
-      if (curRef0 && ((EXPLAINS[curRef0] || '') !== prevExp || (GEMINIS[curRef0] || '') !== prevGem)) {
-        /* 지금 보는 문제에 설명 도표·제미나이 이미지 연결이 새로 붙었거나 바뀌면 문제 화면을 다시 그린다 */
+      if (curRef0 && ((EXPLAINS[curRef0] || '') !== prevExp || (GEMINIS[curRef0] || '') !== prevGem || (GQAS[curRef0] || '') !== prevGqa)) {
+        /* 지금 보는 문제에 설명 도표·제미나이 이미지·질문·답변 연결이 새로 붙었거나 바뀌면 문제 화면을 다시 그린다 */
         try { render(); applyReveal(false); } catch (e) {}
       } else {
         try { applyReveal(false); } catch (e) {}
@@ -1815,10 +1851,15 @@ function noticeMarkSeen(id) {
   if (arr.length > NOTICE_SEEN_MAX) arr = arr.slice(arr.length - NOTICE_SEEN_MAX);
   try { if (LS) LS.setItem(NOTICE_SEEN_KEY, JSON.stringify(arr)); } catch (e) {}
 }
+/* 시작 알림(start)·제미나이 질문 전송(gemini)은 사용자 요청으로 토스트에 띄우지 않는다(저장된 값은 그대로 둔 채 표시만 거른다). */
+function noticeHiddenKind(kind) { return kind === 'start' || kind === 'gemini'; }
 function noticeUnseenItems() {
   var items, seen = noticeSeenIds(), out = [], i;
   try { items = noticeParse(LS ? LS.getItem(NOTICE_KEY) : ''); } catch (e) { items = []; }
-  for (i = 0; i < items.length; i++) if (seen.indexOf(items[i].id) < 0) out.push(items[i]);
+  for (i = 0; i < items.length; i++) {
+    if (noticeHiddenKind(items[i].kind)) continue;
+    if (seen.indexOf(items[i].id) < 0) out.push(items[i]);
+  }
   return out;
 }
 /* 원격 progress.js의 ask:notice를 로컬과 id 합집합으로 합친다(값이 바뀌면 stamp도 갱신). 반환: 바뀐 항목 수(0/1) */
@@ -1846,7 +1887,7 @@ function noticeFindCtx(ref) {
   if (it.topic && TOPIC_LIST[it.exam] && TOPIC_LIST[it.exam][it.topic]) return { exam: it.exam, mode: 'topic', code: it.topic };
   return null;
 }
-function noticeOpenRef(ref) {
+function noticeOpenRef(ref, kind) {
   /* 과목 항목 분석 알림(ref = 'anal:<exam>:<code>')은 그 항목의 목록 화면(topic)으로 이동한다 */
   if (typeof ref === 'string' && ref.indexOf('anal:') === 0) {
     var rest = ref.slice(5), ci = rest.indexOf(':');
@@ -1871,6 +1912,8 @@ function noticeOpenRef(ref) {
   S.idx = idx;
   S.listScroll = 0;
   S.menuScroll = 0;
+  /* 제미나이 질문·답변 적용 완료(gqa) 알림으로 이동하면 그 문제의 #gqabox를 자동으로 펼쳐 보여 준다 */
+  S.gqaFocus = (kind === 'gqa') ? ref : '';
   S.loadToken = (S.loadToken || 0) + 1;
   var token = S.loadToken;
   var need = missingChunks(chunkIdsForCtx(ctx));
@@ -1890,16 +1933,21 @@ function noticeOpenRef(ref) {
   return true;
 }
 function noticeMarkup(unseen) {
+  var filtered = [], fi;
+  for (fi = 0; fi < (unseen || []).length; fi++) {
+    if (unseen[fi] && !noticeHiddenKind(unseen[fi].kind)) filtered.push(unseen[fi]);
+  }
+  unseen = filtered;
   var show = unseen.slice(0, NOTICE_SHOW_MAX), more = unseen.length - show.length;
   var hasStart = false;
-  for (var j = 0; j < show.length; j++) { if (show[j].kind === 'start' || show[j].kind === 'analysis_start') { hasStart = true; break; } }
+  for (var j = 0; j < show.length; j++) { if (show[j].kind === 'analysis_start') { hasStart = true; break; } }
   var h = '<div class="nt-head"><span class="nt-title">' + (hasStart ? '피클 작업 알림' : '피클 작업 완료') + '</span>' +
     (unseen.length > 1 ? '<span class="nt-badge">' + unseen.length + '건</span>' : '') + '</div><div class="nt-list">';
   for (var i = 0; i < show.length; i++) {
     var it = show[i];
-    var ico = it.kind === 'gemini' ? '✨' : (it.kind === 'analysis' ? '📊' : ((it.kind === 'start' || it.kind === 'analysis_start') ? '⏳' : '✅'));
+    var ico = it.kind === 'gqa' ? '💬' : (it.kind === 'gemini' ? '✨' : (it.kind === 'analysis' ? '📊' : (it.kind === 'analysis_start' ? '⏳' : '✅')));
     h += '<div class="nt-row" data-kind="' + esc(it.kind) + '">' +
-      '<button type="button" class="nt-body" data-notice="open" data-nid="' + esc(it.id) + '" data-nref="' + esc(it.ref) + '">' +
+      '<button type="button" class="nt-body" data-notice="open" data-nid="' + esc(it.id) + '" data-nref="' + esc(it.ref) + '" data-nkind="' + esc(it.kind) + '">' +
       '<span class="nt-ico" aria-hidden="true">' + ico + '</span>' +
       '<span class="nt-label">' + esc(it.label || it.ref || '작업 완료') + '</span>' +
       '<span class="nt-arrow" aria-hidden="true">›</span></button>' +
@@ -1945,8 +1993,9 @@ function noticeOnToastClick(ev) {
   if (act === 'dismiss') { noticeRefresh(); return; }
   if (act === 'open') {
     var nref = t.getAttribute('data-nref') || '';
+    var nkind = t.getAttribute('data-nkind') || '';
     noticeRefresh();
-    try { noticeOpenRef(nref); } catch (e2) {}
+    try { noticeOpenRef(nref, nkind); } catch (e2) {}
   }
 }
 function noticeIsHidden() {
@@ -1957,6 +2006,7 @@ function noticeApplyMeta(P) {
   var curRef0 = (S.screen === 'q' && S.list && S.list[S.idx]) ? S.list[S.idx] : '';
   var prevExp = curRef0 ? (EXPLAINS[curRef0] || '') : '';
   var prevGem = curRef0 ? (GEMINIS[curRef0] || '') : '';
+  var prevGqa = curRef0 ? (GQAS[curRef0] || '') : '';
   var analK0 = (S.screen === 'list' && S.ctx && S.ctx.mode === 'topic') ? analKeyOfCtx(S.ctx) : '';
   var prevAnal = analK0 ? (ANALYSIS[analK0] || '') : '';
   var changed = syncMergeMetaOnly(P);
@@ -1966,7 +2016,7 @@ function noticeApplyMeta(P) {
       try { syncRefreshListMix(); } catch (e5) {}
       if (S.screen === 'q') {
         S.picked = pickOf(curRef0);
-        if (curRef0 && ((EXPLAINS[curRef0] || '') !== prevExp || (GEMINIS[curRef0] || '') !== prevGem)) {
+        if (curRef0 && ((EXPLAINS[curRef0] || '') !== prevExp || (GEMINIS[curRef0] || '') !== prevGem || (GQAS[curRef0] || '') !== prevGqa)) {
           render();
           applyReveal(false);
         }
@@ -3108,6 +3158,153 @@ function explanationOf(it) {
   if (t == null || t === '') t = it.expl;
   return t == null ? '' : String(t);
 }
+
+/* ---------- 제미나이 질문·답변(gqa:<ref> → gqa/<safe>.json) ----------
+   피클이 제미나이 답변을 문제별 JSON({ref, items:[{id,q,picked,answer,at}]})으로 쌓아 올린다.
+   - answer는 반드시 esc()로 HTML 이스케이프한 뒤 줄바꿈·**굵게**·`코드` 정도만 바꾼다(innerHTML 직접 삽입 금지).
+     코드 문제의 <, >, & 가 태그·엔티티로 깨지지 않는다.
+   - 한 문제에 질문이 여러 개면 최신 답변은 펼치고, 이전 질문은 <details> 아코디언으로 접는다. */
+function gqaNormalize(raw) {
+  var out = { ref: '', items: [] };
+  var o = raw;
+  if (typeof o === 'string') { try { o = JSON.parse(o); } catch (e) { o = null; } }
+  if (!o || typeof o !== 'object') return out;
+  if (typeof o.ref === 'string') out.ref = o.ref;
+  var arr = Array.isArray(o.items) ? o.items : [];
+  var by = {}, i, e, id;
+  for (i = 0; i < arr.length; i++) {
+    e = arr[i];
+    if (!e || typeof e !== 'object') continue;
+    id = (e.id == null) ? '' : String(e.id);
+    if (!id) id = 'i' + i;
+    var item = {
+      id: id,
+      q: (e.q == null) ? '' : String(e.q),
+      picked: (e.picked == null) ? '' : String(e.picked),
+      answer: (e.answer == null) ? '' : String(e.answer),
+      at: (e.at == null) ? '' : String(e.at)
+    };
+    var cur = by[item.id];
+    if (!cur || syncStampMs(item.at) >= syncStampMs(cur.at)) by[item.id] = item;
+  }
+  for (var k in by) if (syncHas(by, k)) out.items.push(by[k]);
+  out.items.sort(function (a, b) {
+    var ta = syncStampMs(a.at), tb = syncStampMs(b.at);
+    if (ta !== tb) return tb - ta;
+    return a.id < b.id ? 1 : (a.id > b.id ? -1 : 0);
+  });
+  if (out.items.length > GQA_MAX_ITEMS) out.items = out.items.slice(0, GQA_MAX_ITEMS);
+  return out;
+}
+function gqaDataFor(ref) {
+  var path = GQAS[ref];
+  if (!path) return null;
+  var c = GQADATA[ref];
+  if (c && c.path === path) return c.data;
+  return null;
+}
+function gqaSetData(ref, raw) {
+  var path = GQAS[ref] || '';
+  GQADATA[ref] = { path: path, data: gqaNormalize(raw) };
+  if (path) GQALOAD[ref] = path;
+  gqaRefreshBox(ref);
+  if (GQA_SCROLL === ref) { GQA_SCROLL = ''; gqaScrollToBox(ref); }
+  return GQADATA[ref].data;
+}
+function gqaEnsure(ref) {
+  if (!ref || !GQAS[ref] || !ITEMS[ref]) return;
+  if (typeof fetch !== 'function') return;
+  var path = GQAS[ref];
+  var cur = GQADATA[ref];
+  if (cur && cur.path === path) return;
+  if (GQALOAD[ref] === path || GQALOAD[ref] === 'err:' + path) return;
+  GQALOAD[ref] = path;
+  var url = assetUrl(path);
+  fetch(url, { cache: 'no-store' }).then(function (r) {
+    if (!r || !r.ok) throw new Error('HTTP ' + (r && r.status));
+    return r.json();
+  }).then(function (j) {
+    if (GQAS[ref] !== path) return;
+    gqaSetData(ref, j);
+  }).catch(function () {
+    if (GQAS[ref] === path) GQALOAD[ref] = 'err:' + path;
+  });
+}
+function gqaRefreshBox(ref) {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  if (S.screen !== 'q' || !S.list || S.list[S.idx] !== ref) return;
+  var box = document.getElementById('gqabox');
+  if (!box) return;
+  var h = gqaInnerHtml(ref);
+  if (box.__gqaHtml === h) return;
+  box.innerHTML = h;
+  box.__gqaHtml = h;
+  if (!S.revealed) box.hidden = true;
+}
+function gqaScrollToBox(ref) {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  if (!GQADATA[ref] || !GQADATA[ref].data) { GQA_SCROLL = ref; return; }
+  var box = document.getElementById('gqabox');
+  if (box && box.scrollIntoView) { try { box.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} }
+}
+function gqaTimeText(at) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(at || ''));
+  if (!m) return String(at || '');
+  return m[1] + '.' + m[2] + '.' + m[3] + ' ' + m[4] + ':' + m[5];
+}
+/* 안전한 인라인: 먼저 HTML 이스케이프한 뒤 **굵게**와 백틱 코드만 바꾼다(다른 태그는 만들지 않는다). */
+function gqaInline(t) {
+  var parts = String(t == null ? '' : t).split('`');
+  var out = '';
+  for (var i = 0; i < parts.length; i++) {
+    var p = esc(parts[i]);
+    if (i % 2 === 1) out += '<code>' + p + '</code>';
+    else out += p.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  }
+  return out;
+}
+function gqaRichText(src) {
+  var s = String(src == null ? '' : src).replace(/\r\n?/g, '\n');
+  var lines = s.split('\n'), out = [];
+  for (var i = 0; i < lines.length; i++) {
+    var ln = lines[i];
+    if (!ln.trim()) out.push('<div class="gqa-gap"></div>');
+    else if (/^\s*\[[^\[\]]{1,40}\]\s*$/.test(ln)) out.push('<div class="gqa-h">' + gqaInline(ln.trim()) + '</div>');
+    else if (/^\s*[-•]\s+/.test(ln)) out.push('<div class="gqa-li">' + gqaInline(ln.replace(/^\s*[-•]\s+/, '')) + '</div>');
+    else out.push('<div class="gqa-p">' + gqaInline(ln) + '</div>');
+  }
+  return out.join('');
+}
+function gqaInnerHtml(ref) {
+  var d = gqaDataFor(ref);
+  var h = '<div class="explain-title">제미나이 질문·답변</div>';
+  if (!d) {
+    var st = GQALOAD[ref] || '';
+    if (st && st.indexOf('err:') !== 0) h += '<p class="gqa-loading note">질문·답변을 불러오는 중…</p>';
+    return h;
+  }
+  var items = d.items || [];
+  if (!items.length) return h + '<p class="gqa-loading note">저장된 질문·답변이 없어요.</p>';
+  var latest = items[0];
+  var lq = (latest.q && latest.q.trim()) ? latest.q : '이 문제에 대해 질문';
+  var lmeta = gqaTimeText(latest.at) + (latest.picked ? ' · 고른 답 ' + latest.picked : '');
+  h += '<div class="gqa-item gqa-latest">' +
+    '<div class="gqa-q">' + esc(lq) + '</div>' +
+    '<div class="gqa-meta">' + esc(lmeta) + '</div>' +
+    '<div class="gqa-ans">' + gqaRichText(latest.answer) + '</div>' +
+    '</div>';
+  for (var i = 1; i < items.length; i++) {
+    var it = items[i];
+    var qtitle = (it.q && it.q.trim()) ? it.q : '질문';
+    var meta = gqaTimeText(it.at) + (it.picked ? ' · 고른 답 ' + it.picked : '');
+    h += '<details class="gqa-item gqa-old">' +
+      '<summary class="gqa-sum"><span class="gqa-q">' + esc(qtitle) + '</span>' +
+      '<span class="gqa-meta">' + esc(meta) + '</span></summary>' +
+      '<div class="gqa-ans">' + gqaRichText(it.answer) + '</div>' +
+      '</details>';
+  }
+  return h;
+}
 function viewQuestion() {
   var ref = S.list[S.idx];
   var it = ITEMS[ref];
@@ -3236,6 +3433,15 @@ function viewQuestion() {
       '</section>';
   }
 
+  if (GQAS[ref]) {
+    /* 제미나이 질문·답변(gqa:<ref> → gqa/<safe>.json) — 제미나이 학습 요약 이미지 아래에 보여 준다.
+       채점·정답 공개 전에는 hidden, gqa: 값이 없는 문제에는 상자를 아예 그리지 않는다.
+       내용은 그때그때 JSON을 받아(gqaEnsure → gqaSetData) 이스케이프해 안전하게 채운다. */
+    html += '<section class="explainbox gqabox" id="gqabox" aria-label="제미나이 질문·답변"' + boxHidden + '>' +
+      gqaInnerHtml(ref) +
+      '</section>';
+  }
+
   if (NOTES[ref]) {
     /* 유료 요약노트 발췌 — 이 폰 미니앱 전용(localStorage note:<ref>), 공개 사이트에는 올리지 않는다 */
     html += '<section class="explainbox" id="notebox" aria-label="요약노트 해당 부분"' + boxHidden + '>' +
@@ -3288,6 +3494,9 @@ function render() {
   document.documentElement.setAttribute('data-theme', S.theme);
   loadFontFaceCss(S.fontFace);
   app.className = (S.screen === 'q' && !S.loading) ? 'has-bottom-nav' : '';
+  try {
+    if (S.screen === 'q' && !S.loading && !S.loadErr && S.list && S.list[S.idx]) gqaEnsure(S.list[S.idx]);
+  } catch (eG) {}
 }
 
 /* ---------- navigation ---------- */
@@ -3332,6 +3541,7 @@ function openQuestion(idx) {
   if (idx < 0 || idx >= S.list.length) return;
   S.idx = idx; S.screen = 'q';
   var ref = S.list[idx];
+  if (S.gqaFocus && S.gqaFocus !== ref) S.gqaFocus = '';
   S.picked = pickOf(ref);
   S.revealed = !!GRADES[ref];
   S.askGemOpen = false; S.askGemOpenRef = ''; S.askGemText = '';
@@ -3363,6 +3573,14 @@ function finishQuestion(token) {
   render();
   window.scrollTo(0, 0);
   applyReveal(false);
+  if (S.gqaFocus && S.screen === 'q' && S.list && S.list[S.idx] === S.gqaFocus) {
+    /* 질문 적용 완료(gqa) 알림으로 이동한 경우: 정답을 펼치고 #gqabox(질문·답변)로 스크롤해 바로 보여 준다 */
+    var fref = S.gqaFocus;
+    S.gqaFocus = '';
+    if (!S.revealed) { S.revealed = true; applyReveal(false); }
+    gqaEnsure(fref);
+    gqaScrollToBox(fref);
+  }
 }
 function resumeLast() {
   var last = getLast();
@@ -3409,6 +3627,7 @@ function openFromSearch(i) {
 }
 function goBack() {
   autoNextClear();
+  S.gqaFocus = '';
   /* 조각을 기다리던 중에 뒤로 가면 그 기다림은 버린다 */
   S.loading = ''; S.loadErr = '';
   S.loadToken = (S.loadToken || 0) + 1;
@@ -4933,6 +5152,10 @@ function applyReveal(doScroll) {
   /* 제미나이 학습 요약 이미지도 채점·정답 공개 뒤에만 보인다(채점 전에는 hidden) */
   var gb = document.getElementById('geminibox');
   if (gb) gb.hidden = !S.revealed;
+  /* 제미나이 질문·답변(#gqabox)도 채점·정답 공개 뒤에만 보인다(채점 전에는 hidden) */
+  var qb = document.getElementById('gqabox');
+  if (qb) qb.hidden = !S.revealed;
+  if (S.revealed && GQAS[ref]) { try { gqaEnsure(ref); } catch (eG2) {} }
   /* 피클 도표·제미나이·요약노트 그림은 지금 보여 줄 때(src가 없던 때)에만 불러온다 */
   if (S.revealed) loadLazyImgs();
   if (it.exam === 'f') {
