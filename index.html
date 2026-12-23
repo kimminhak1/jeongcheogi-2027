@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261224T062819";
+window.BUILD_ID = "20261224T073559";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -1063,8 +1063,8 @@ html[data-theme="liquid"] .autonextbar { backdrop-filter: blur(14px); -webkit-ba
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="chunks/index.js?v=20261224T062819"></script>
-<script src="progress.js?v=20261224T062819"></script>
+<script src="chunks/index.js?v=20261224T073559"></script>
+<script src="progress.js?v=20261224T073559"></script>
 <script>
 /* 나눠 불러오기(lazy): 처음에는 가벼운 목차(window.EXAM_INDEX)만 받고, 문제 본문은 선택한
    과목·회차·세트의 조각(chunks/*.json)을 그때그때 받으며, 그림(figs/*.png)은 문제 화면에 들어갈 때만 부른다. */
@@ -1085,9 +1085,12 @@ var YG_ALL = { f: [], s: [] };
 var YGFIGS = {};
 var TOPIC_INFO = { f: {}, s: {} };
 var ROUND_INFO = { f: {}, s: {} };
-var GRADES = {};
-var PICKS = {};
-var BOOKS = {};
+var GRADES = {};   // 주요항목별·기본(찾기·주요항목별 다시 볼 문제) · 2027 예상문제(ef:/es:) 채점: ref → 'o'/'x'
+var PICKS = {};    // 기본 모드 고른 보기: ref → 0~4
+var BOOKS = {};    // 기본 모드 다시 볼 문제 표시: ref → 1
+var R_GRADES = {}; // 회차별 전용 채점(r:<ref>): ref → 'o'/'x' — 주요항목별과 완전히 따로 관리
+var R_PICKS = {};  // 회차별 전용 고른 보기(rp:<ref>): ref → 0~4
+var R_BOOKS = {};  // 회차별 전용 다시 볼 문제 표시(rb:<ref>): ref → 1
 var EXPLAINS = {};
 var BUILTIN_EXPLAINS = {
   'es:2026-12-20:1': 'explain/es_2026_12_20_1.png',
@@ -1250,12 +1253,55 @@ function topicFullLabel(it) {
   }
   return topicNameOf(it);
 }
-function statsRefs(refs) {
-  var solved = 0, correct = 0;
+/* ---------- 기록 모드 분리: 주요항목별 vs 회차별 ----------
+   - 주요항목별(topic)·2027 예상문제(yg)·찾기(search)·주요항목별 다시 볼 문제(book): 기존 키 그대로
+     채점 <ref>(f:2025-1:17, s:2020-4:16, ef:..., es:...), 고른 보기 p:<ref>, 다시 볼 문제 b:<ref>
+   - 회차별(round)·회차별 다시 볼 문제(book.rm === 'round'): 접두어 r:/rp:/rb:
+     채점 r:<ref>, 고른 보기 rp:<ref>, 다시 볼 문제 rb:<ref>
+     (콜론이 하나 더 붙으므로 split(':')로 쪼개지 말고 이 헬퍼들로만 다룬다)
+   - 해설 자료(exp:, gexp:, gqa:)와 분석 카드(anal:), 섞기 시드(mix:, 이미 topic/round 키가 다름)는 두 모드가 함께 쓴다. */
+function isRoundCtx(ctx) {
+  if (ctx === 'round') return true;
+  return !!(ctx && (ctx.mode === 'round' || (ctx.mode === 'book' && ctx.rm === 'round')));
+}
+function recordKey(ref, ctx) { return isRoundCtx(ctx) ? ('r:' + ref) : ref; }
+function pickKey(ref, ctx) { return isRoundCtx(ctx) ? ('rp:' + ref) : ('p:' + ref); }
+function bookKey(ref, ctx) { return isRoundCtx(ctx) ? ('rb:' + ref) : ('b:' + ref); }
+/* 회차별 전용 기록 키인가: r:<ref>, rp:<ref>, rb:<ref> */
+function isRoundRecordKey(k) {
+  if (!k) return false;
+  return /^r:(f|s|ef|es):/.test(k) || k.indexOf('rp:') === 0 || k.indexOf('rb:') === 0;
+}
+function gradeOf(ref, ctx) { return isRoundCtx(ctx) ? (R_GRADES[ref] || '') : (GRADES[ref] || ''); }
+function bookOf(ref, ctx) { return isRoundCtx(ctx) ? !!R_BOOKS[ref] : !!BOOKS[ref]; }
+/* 채점 기록 키(k)에서 문항 ref 뽑기(기본 ref 또는 r:<ref>) */
+function gradeKeyRef(k) {
+  if (!k || k.indexOf('rp:') === 0 || k.indexOf('rb:') === 0) return '';
+  var r = (k.indexOf('r:') === 0) ? k.slice(2) : k;
+  return ITEMS[r] ? r : '';
+}
+/* 고른 보기 기록 키(k)에서 문항 ref 뽑기(p:<ref> 또는 rp:<ref>) */
+function pickKeyRef(k) {
+  if (k.indexOf('rp:') === 0) return ITEMS[k.slice(3)] ? k.slice(3) : '';
+  if (k.indexOf('p:') === 0) return ITEMS[k.slice(2)] ? k.slice(2) : '';
+  return '';
+}
+function statsRefs(refs, round) {
+  var solved = 0, correct = 0, G = round ? R_GRADES : GRADES;
   for (var i = 0; i < refs.length; i++) {
-    var g = GRADES[refs[i]];
+    var g = G[refs[i]];
     if (g === 'o') { solved++; correct++; }
     else if (g === 'x') { solved++; }
+  }
+  return { total: refs.length, solved: solved, correct: correct };
+}
+/* 홈 요약 카드: 주요항목별·회차별 어느 쪽에서든 푼 문제(같은 문제는 한 번만 셈, 둘 중 하나라도 맞혔으면 맞힌 문제) */
+function statsRefsAny(refs) {
+  var solved = 0, correct = 0;
+  for (var i = 0; i < refs.length; i++) {
+    var a = GRADES[refs[i]], b = R_GRADES[refs[i]];
+    if (a || b) solved++;
+    if (a === 'o' || b === 'o') correct++;
   }
   return { total: refs.length, solved: solved, correct: correct };
 }
@@ -1441,7 +1487,7 @@ function missingChunks(ids) {
 }
 
 function loadStorage() {
-  GRADES = {}; PICKS = {}; BOOKS = {}; EXPLAINS = {}; GEMINIS = {}; NOTES = {}; ANALYSIS = {}; GQAS = {}; MIXES = {}; S.font = 'm'; S.fontFace = 'pretendard'; S.theme = 'default';
+  GRADES = {}; PICKS = {}; BOOKS = {}; R_GRADES = {}; R_PICKS = {}; R_BOOKS = {}; EXPLAINS = {}; GEMINIS = {}; NOTES = {}; ANALYSIS = {}; GQAS = {}; MIXES = {}; S.font = 'm'; S.fontFace = 'pretendard'; S.theme = 'default';
   try {
     var n = LS.length;
     for (var i = 0; i < n; i++) {
@@ -1454,6 +1500,15 @@ function loadStorage() {
         if (v === 'pretendard' || v === 'noto' || v === 'nanumneo') S.fontFace = v;
       } else if (k === 'pref:theme') {
         if (v === 'default' || v === 'liquid' || v === 'paper' || v === 'softdark' || v === 'neocbt') S.theme = v;
+      } else if (k.indexOf('rb:') === 0) {
+        var rbr = k.slice(3);
+        if (v === '1' && ITEMS[rbr]) R_BOOKS[rbr] = 1;
+      } else if (k.indexOf('rp:') === 0) {
+        var rpr = k.slice(3);
+        if (ITEMS[rpr] && /^[0-4]$/.test(String(v))) R_PICKS[rpr] = parseInt(v, 10);
+      } else if (k.indexOf('r:') === 0) {
+        var rr = k.slice(2);
+        if (ITEMS[rr] && (v === 'o' || v === 'x')) R_GRADES[rr] = v;
       } else if (k.indexOf('b:') === 0) {
         var r = k.slice(2);
         if (v === '1' && ITEMS[r]) BOOKS[r] = 1;
@@ -1517,14 +1572,16 @@ function syncSkipKey(k) {
     || k.indexOf('gh:') === 0 || k.indexOf('note:') === 0;
 }
 var SYNC_RESET_KEY = 'sync:reset';
-/* 푼 문제 수: 채점 기록 키(f:/s:/ef:/es:) 중 빈 값 ''(초기화 흔적)이 아닌 키만 센다 */
+/* 푼 문제 수: 채점 기록 키(f:/s:/ef:/es: 와 회차별 r:f:/r:s:/r:ef:/r:es:) 중 값이 o/x 인 키만 센다.
+   빈 값 ''(초기화 흔적)은 세지 않는다. 주요항목별·회차별 기록을 모두 합산해 구형 기록 덮어쓰기 가드에 쓴다. */
 function syncSolvedCount(valuesMap) {
   var n = 0;
   if (!valuesMap || typeof valuesMap !== 'object') return 0;
   for (var k in valuesMap) {
     if (!syncHas(valuesMap, k)) continue;
-    if (!/^(f|s|ef|es):/.test(k)) continue;
-    if (String(valuesMap[k]) !== '') n++;
+    if (!/^(r:)?(f|s|ef|es):/.test(k)) continue;
+    var v = String(valuesMap[k]);
+    if (v === 'o' || v === 'x') n++;
   }
   return n;
 }
@@ -1618,6 +1675,7 @@ function syncNextUpdated(existing) {
 function syncReplaceKey(k) {
   if (!k || syncSkipKey(k)) return false;
   if (k.indexOf('f:') === 0 || k.indexOf('s:') === 0 || k.indexOf('ef:') === 0 || k.indexOf('es:') === 0) return true;
+  if (k.indexOf('r:') === 0 || k.indexOf('rp:') === 0 || k.indexOf('rb:') === 0) return true; /* 회차별 전용 기록 */
   if (k.indexOf('p:') === 0 || k.indexOf('b:') === 0 || k.indexOf('exp:') === 0 || k.indexOf('gexp:') === 0 || k.indexOf('anal:') === 0 || k.indexOf('gqa:') === 0 || k.indexOf('mix:') === 0) return true;
   return false;
 }
@@ -1750,7 +1808,7 @@ function syncApplyRemote(P) {
     loadStorage();
     try { syncRefreshListMix(); } catch (e5) {}
     if (S.screen === 'q') {
-      S.picked = pickOf(curRef0);
+      S.picked = pickOf(curRef0, S.ctx);
       if (curRef0 && ((EXPLAINS[curRef0] || '') !== prevExp || (GEMINIS[curRef0] || '') !== prevGem || (GQAS[curRef0] || '') !== prevGqa)) {
         /* 지금 보는 문제에 설명 도표·제미나이 이미지·질문·답변 연결이 새로 붙었거나 바뀌면 문제 화면을 다시 그린다 */
         try { render(); applyReveal(false); } catch (e) {}
@@ -1950,11 +2008,16 @@ function syncMergeNotice(P) {
 /* 알림의 ref를 그 문제가 속한 목록(회차/과목/2027 세트)으로 찾아 연다.
    f:·s:(필기·실기 기출) → 회차 목록, ef:·es:(2027 예상문제) → 세트 목록, 없으면 과목 목록. */
 function noticeFindCtx(ref) {
+  /* 알림으로 문제를 열 때: 직전에 보던 목록 모드(주요항목별/회차별)를 이어 간다.
+     회차별(또는 회차별 다시 볼 문제)을 보고 있었으면 회차별로, 아니면 주요항목별로 연다. */
   var it = ITEMS ? ITEMS[ref] : null;
   if (!it) return null;
   if (it.yg && it.ygSet && YG_LIST[it.ygSet]) return { exam: it.exam, mode: 'yg', set: it.ygSet };
-  if (it.roundKey && ROUND_LIST[it.exam] && ROUND_LIST[it.exam][it.roundKey]) return { exam: it.exam, mode: 'round', round: it.roundKey };
+  var preferRound = false;
+  try { preferRound = isRoundCtx(S.ctx) || S.mode === 'round'; } catch (e0) {}
+  if (preferRound && it.roundKey && ROUND_LIST[it.exam] && ROUND_LIST[it.exam][it.roundKey]) return { exam: it.exam, mode: 'round', round: it.roundKey };
   if (it.topic && TOPIC_LIST[it.exam] && TOPIC_LIST[it.exam][it.topic]) return { exam: it.exam, mode: 'topic', code: it.topic };
+  if (it.roundKey && ROUND_LIST[it.exam] && ROUND_LIST[it.exam][it.roundKey]) return { exam: it.exam, mode: 'round', round: it.roundKey };
   return null;
 }
 function noticeOpenRef(ref, kind) {
@@ -2105,7 +2168,7 @@ function noticeApplyMeta(P) {
       loadStorage();
       try { syncRefreshListMix(); } catch (e5) {}
       if (S.screen === 'q') {
-        S.picked = pickOf(curRef0);
+        S.picked = pickOf(curRef0, S.ctx);
         if (curRef0 && ((EXPLAINS[curRef0] || '') !== prevExp || (GEMINIS[curRef0] || '') !== prevGem || (GQAS[curRef0] || '') !== prevGqa)) {
           render();
           applyReveal(false);
@@ -2177,8 +2240,9 @@ function resetProblemKeys() {
       var k = LS.key(i);
       if (!k) continue;
       var v = String(LS.getItem(k));
-      if (ITEMS[k] && (v === 'o' || v === 'x')) out.push(k);
-      else if (k.indexOf('p:') === 0 && ITEMS[k.slice(2)] && /^[0-4]$/.test(v)) out.push(k);
+      /* 주요항목별(f:/s:/ef:/es:)·회차별(r:f:/r:s:/r:ef:/r:es:) 채점과 고른 보기(p:/rp:)를 모두 지운다 */
+      if (v === 'o' || v === 'x') { if (gradeKeyRef(k)) out.push(k); }
+      else if (pickKeyRef(k) && /^[0-4]$/.test(v)) out.push(k);
     }
   } catch (e) {}
   out.sort();
@@ -2267,25 +2331,27 @@ function topicRefsOf(ctx) {
 function topicResetStats(ctx) {
   var refs = topicRefsOf(ctx), solved = 0, correct = 0, wrong = 0;
   for (var i = 0; i < refs.length; i++) {
-    var g = GRADES[refs[i]];
+    var g = gradeOf(refs[i], ctx);
     if (g === 'o') { solved++; correct++; }
     else if (g === 'x') { solved++; wrong++; }
   }
   return { total: refs.length, solved: solved, correct: correct, wrong: wrong };
 }
-function topicResetKeys(refs) {
+/* 이 항목(또는 회차)의 모드에 맞는 기록 키만 모은다: 주요항목별·2027 예상문제 <ref>/p:<ref>, 회차별 r:<ref>/rp:<ref> */
+function topicResetKeys(ctx, refs) {
   var out = [];
   for (var i = 0; i < refs.length; i++) {
     var r = refs[i], g = null, pv = null;
-    try { g = LS.getItem(r); pv = LS.getItem('p:' + r); } catch (e) {}
-    if (g === 'o' || g === 'x') out.push(r);
-    if (pv != null && /^[0-4]$/.test(String(pv))) out.push('p:' + r);
+    var gk = recordKey(r, ctx), pk = pickKey(r, ctx);
+    try { g = LS.getItem(gk); pv = LS.getItem(pk); } catch (e) {}
+    if (g === 'o' || g === 'x') out.push(gk);
+    if (pv != null && /^[0-4]$/.test(String(pv))) out.push(pk);
   }
   out.sort();
   return out;
 }
 function resetTopicRecords(ctx) {
-  var refs = topicRefsOf(ctx), keys = topicResetKeys(refs);
+  var refs = topicRefsOf(ctx), keys = topicResetKeys(ctx, refs);
   if (!keys.length) return { cleared: 0, refs: refs };
   var meta = readSyncMeta();
   var oldReset = '';
@@ -2397,7 +2463,7 @@ function updPendingDraft() {
     for (var k in S.drafts) {
       if (!Object.prototype.hasOwnProperty.call(S.drafts, k)) continue;
       if (!S.drafts[k]) continue;
-      if (typeof GRADES !== 'undefined' && GRADES && GRADES[k]) continue;
+      if ((typeof GRADES !== 'undefined' && GRADES && GRADES[k]) || (typeof R_GRADES !== 'undefined' && R_GRADES && R_GRADES[k])) continue;
       return true;
     }
   } catch (e) {}
@@ -2531,7 +2597,8 @@ function buildList(ctx) {
   if (ctx.mode === 'yg') return (YG_LIST[ctx.set] || []).slice();
   if (ctx.mode === 'book') {
     var out = [], all = ALL_LIST[ctx.exam] || [];
-    for (var i = 0; i < all.length; i++) if (BOOKS[all[i]]) out.push(all[i]);
+    var rbook = ctx.rm === 'round';
+    for (var i = 0; i < all.length; i++) if (rbook ? R_BOOKS[all[i]] : BOOKS[all[i]]) out.push(all[i]);
     return out;
   }
   if (ctx.mode === 'search') return searchExam(ctx.exam, ctx.q || '').refs;
@@ -2553,7 +2620,7 @@ function listInfo(ctx) {
     var ys = YG_BY_ID[ctx.set] || { label: '2027 예상문제', group: '', round: '' };
     return { title: ys.label, sub: et + ' 예상문제', backMode: 'yegam' };
   }
-  if (ctx.mode === 'book') return { title: '다시 볼 문제', sub: et, backMode: 'topic' };
+  if (ctx.mode === 'book') return { title: '다시 볼 문제', sub: et + (ctx.rm === 'round' ? ' · 회차별' : ' · 주요항목별'), backMode: (ctx.rm === 'round' ? 'round' : 'topic') };
   if (ctx.mode === 'search') return { title: '찾은 문제', sub: '‘' + (ctx.q || '') + '’ · ' + et, backMode: 'search' };
   return { title: '', sub: '', backMode: 'topic' };
 }
@@ -2568,7 +2635,7 @@ function mixCtxKey(ctx) {
   if (ctx.mode === 'topic') return ctx.exam + ':topic:' + ctx.code;
   if (ctx.mode === 'round') return ctx.exam + ':round:' + ctx.round;
   if (ctx.mode === 'yg') return ctx.exam + ':yg:' + ctx.set;
-  if (ctx.mode === 'book') return ctx.exam + ':book';
+  if (ctx.mode === 'book') return ctx.exam + ':book' + (ctx.rm === 'round' ? ':round' : '');
   if (ctx.mode === 'search') return ctx.exam + ':search:' + (ctx.q || '');
   return ctx.exam + ':' + (ctx.mode || '');
 }
@@ -2619,12 +2686,13 @@ function gradeNoOf(ref) {
    안 푼 문제: 원래(문제 번호) 순서 그대로.
    틀린 문제·맞힌 문제: Random 켜짐과 관계없이 항상 최근에 채점한 문제가 맨 위(최신순).
    stamp가 없는 옛 기록은 가장 오래된 것으로 보고, stamp가 같으면 문제 번호 순(같은 번호면 원래 순서)으로 안정 정렬한다. */
-function solvedBuckets(refs) {
+function solvedBuckets(refs, round) {
   var stamps = (readSyncMeta().stamps) || {};
+  var G = round ? R_GRADES : GRADES;
   var todo = [], wrong = [], ok = [];
   for (var i = 0; i < refs.length; i++) {
-    var ref = refs[i], g = GRADES[ref];
-    var item = { ref: ref, i: i, t: gradeStampMs(stamps, ref), no: gradeNoOf(ref) };
+    var ref = refs[i], g = G[ref];
+    var item = { ref: ref, i: i, t: gradeStampMs(stamps, round ? ('r:' + ref) : ref), no: gradeNoOf(ref) };
     if (g === 'x') wrong.push(item);
     else if (g === 'o') ok.push(item);
     else todo.push(item);
@@ -2644,13 +2712,13 @@ function solvedBuckets(refs) {
    틀린 묶음·맞힌 묶음은 Random이 켜져 있어도 섞지 않고 항상 최근에 채점한 순서 그대로다.
    seed가 없으면(Random 꺼짐) 안 푼 문제는 원래(문제 번호) 순서 그대로다.
    화면 목록과 '다음/이전 문제' 이동 순서가 모두 이 배열(S.list)을 따른다. */
-function orderedList(refs, seed) {
-  var b = solvedBuckets(refs);
+function orderedList(refs, seed, round) {
+  var b = solvedBuckets(refs, round);
   var todo = seed ? mixShuffle(b.todo, seed + ':todo') : b.todo;
   return todo.concat(b.wrong, b.ok);
 }
 function mixApply(ctx, refs) {
-  return orderedList(refs, mixSeedOf(ctx) || '');
+  return orderedList(refs, mixSeedOf(ctx) || '', isRoundCtx(ctx));
 }
 /* 목록 문맥의 문제 배열을 만든다(세 묶음 순서, Random이면 안 푼 묶음만 섞인 순서·틀린/맞힌은 최근순) */
 function listForCtx(ctx) { return mixApply(ctx, buildList(ctx)); }
@@ -2837,7 +2905,7 @@ function topicRow(exam, t) {
     topicGaugeHtml(st) +
     '</button>';
 }
-function qRow(ref, idx) {
+function qRow(ref, idx, ctx) {
   var it = ITEMS[ref];
   var pv = previewOf(it).replace(/\s+/g, ' ').trim();
   var sub;
@@ -2846,9 +2914,10 @@ function qRow(ref, idx) {
   else if (S.ctx.mode === 'round' || S.ctx.mode === 'yg') sub = topicNameOf(it);
   else sub = examName(it.exam) + ' · ' + it.rlabel + ' · ' + topicNameOf(it);
   var flags = '';
-  if (GRADES[ref] === 'o') flags += '<span class="pill green">맞음</span>';
-  else if (GRADES[ref] === 'x') flags += '<span class="pill red">틀림</span>';
-  if (BOOKS[ref]) flags += '<span class="pill amber">다시</span>';
+  var qg = gradeOf(ref, ctx);
+  if (qg === 'o') flags += '<span class="pill green">맞음</span>';
+  else if (qg === 'x') flags += '<span class="pill red">틀림</span>';
+  if (bookOf(ref, ctx)) flags += '<span class="pill amber">다시</span>';
   var act = (S.screen === 'menu') ? 'openres' : 'openq';
   return '<button type="button" class="row qrow" data-act="' + act + '" data-idx="' + idx + '">' +
     '<span class="qnum">' + it.no + '</span>' +
@@ -2974,7 +3043,7 @@ function renderRichText(src) {
 
 /* ---------- views ---------- */
 function viewHome() {
-  var sf = statsRefs(ALL_LIST.f), ss = statsRefs(ALL_LIST.s);
+  var sf = statsRefsAny(ALL_LIST.f), ss = statsRefsAny(ALL_LIST.s);
   var last = getLast();
   var html = '<div class="home">';
   html += '<div class="home-head"><div class="home-head-text">' +
@@ -3080,7 +3149,7 @@ function viewTopics() {
   if (bcount > 0) {
     html += '<div class="rows topgap"><button type="button" class="row" data-act="booklist">' +
       '<span class="row-l"><span class="row-title">다시 볼 문제 <span class="pill amber">' + bcount + '</span></span>' +
-      '<span class="row-sub">표시해 둔 문제만 모아 보기</span></span></button></div>';
+      '<span class="row-sub">주요항목별에서 표시해 둔 문제만 모아 보기</span></span></button></div>';
   }
   if (exam === 'f') {
     for (i = 0; i < FD.subjects.length; i++) {
@@ -3105,11 +3174,18 @@ function viewTopics() {
 function viewRounds() {
   var exam = S.exam;
   var rounds = (exam === 'f' ? FD.rounds : SD.rounds) || [];
-  var html = '<h2 class="subj"><span>' + (exam === 'f' ? '회차별 필기 기출' : '회차별 실기 기출') + '</span><span class="subj-c">최신 회차부터</span></h2><div class="rows">';
+  var html = '', bi, ball = ALL_LIST[exam] || [], rbcount = 0;
+  for (bi = 0; bi < ball.length; bi++) if (R_BOOKS[ball[bi]]) rbcount++;
+  if (rbcount > 0) {
+    html += '<div class="rows topgap"><button type="button" class="row" data-act="booklist" data-rm="round">' +
+      '<span class="row-l"><span class="row-title">다시 볼 문제 <span class="pill amber">' + rbcount + '</span></span>' +
+      '<span class="row-sub">회차별에서 표시해 둔 문제만 모아 보기</span></span></button></div>';
+  }
+  html += '<h2 class="subj"><span>' + (exam === 'f' ? '회차별 필기 기출' : '회차별 실기 기출') + '</span><span class="subj-c">최신 회차부터</span></h2><div class="rows">';
   for (var i = rounds.length - 1; i >= 0; i--) {
     var rd = rounds[i];
     var refs = ROUND_LIST[exam][rd.key] || [];
-    var st = statsRefs(refs);
+    var st = statsRefs(refs, true);
     var sub = refs.length + '문항' + (rd.date ? ' · ' + rd.date : '') + (st.solved ? ' · 푼 ' + st.solved + ' · 맞힘 ' + st.correct : '');
     /* 주요항목별(topicRow)과 똑같은 캡슐형 진도 게이지(.row-topic / .tprog) */
     html += '<button type="button" class="row row-topic" data-act="round" data-round="' + esc(rd.key) + '">' +
@@ -3147,9 +3223,9 @@ function analKeyOfCtx(ctx) {
   if (ctx.mode === 'yg') return 'anal:' + (ctx.exam === 's' ? 'es' : 'ef') + ':' + String(ctx.set || '').replace(/:/g, '-');
   return '';
 }
-function countWrongRefs(refs) {
+function countWrongRefs(refs, ctx) {
   var n = 0;
-  for (var i = 0; i < refs.length; i++) if (GRADES[refs[i]] === 'x') n++;
+  for (var i = 0; i < refs.length; i++) if (gradeOf(refs[i], ctx) === 'x') n++;
   return n;
 }
 function analCardHtml(analPath) {
@@ -3171,7 +3247,7 @@ function analCardHtml(analPath) {
 }
 function viewList() {
   var ctx = S.ctx, info = listInfo(ctx), refs = S.list;
-  var st = statsRefs(refs);
+  var st = statsRefs(refs, isRoundCtx(ctx));
   var canMix = ctx.mode !== 'search'; /* 찾은 문제 목록에는 Random 버튼을 두지 않는다 */
   var isTopic = ctx.mode === 'topic';
   var isRound = ctx.mode === 'round';
@@ -3184,7 +3260,7 @@ function viewList() {
   if (isAnal) {
     /* 과목 항목·회차·2027 예상문제 세트 화면: Random 옆에 [틀린문제 분석], [문제 기록 초기화] */
     var scopeWord = isRound ? '회차' : (isYg ? '세트' : '항목');
-    var wrongN = countWrongRefs(refs);
+    var wrongN = countWrongRefs(refs, ctx);
     var analOn = !!(ANALYSIS[analKeyOfCtx(ctx)] || '');
     rightBtns = '<div class="list-acts">' + randomBtn +
       '<button type="button" class="analbtn' + (analOn ? ' on' : '') + '" data-act="analask"' + (wrongN ? '' : ' disabled') +
@@ -3213,7 +3289,7 @@ function viewList() {
   } else {
     /* Random 켜짐이어도 세 묶음(안 푼 → 틀린 → 맞힌)과 헤더는 그대로 두고,
        '안 푼 문제' 묶음만 섞인 순서(S.list)를 따르며, 틀린·맞힌 묶음은 최근에 채점한 순서(최신 먼저) 그대로다. */
-    var order = orderBySolved(refs);
+    var order = orderBySolved(refs, isRoundCtx(ctx));
     var done = order.wrong + order.ok;
     if (mixSeed) {
       html += '<div class="mixbar" role="status">' +
@@ -3223,7 +3299,7 @@ function viewList() {
       if (done > 0) html += '<p class="listmeta">안 푼 문제 ' + order.todo + '</p>';
       html += '<div class="rows">';
       for (var k = 0; k < order.todo; k++) {
-        html += qRow(refs[order.idx[k]], order.idx[k]);
+        html += qRow(refs[order.idx[k]], order.idx[k], ctx);
       }
       html += '</div>';
     }
@@ -3231,7 +3307,7 @@ function viewList() {
       html += '<p class="listmeta">틀린 문제 ' + order.wrong + '</p>';
       html += '<div class="rows">';
       for (var k2 = order.todo; k2 < order.todo + order.wrong; k2++) {
-        html += qRow(refs[order.idx[k2]], order.idx[k2]);
+        html += qRow(refs[order.idx[k2]], order.idx[k2], ctx);
       }
       html += '</div>';
     }
@@ -3239,17 +3315,18 @@ function viewList() {
       html += '<p class="listmeta">맞힌 문제 ' + order.ok + '</p>';
       html += '<div class="rows">';
       for (var k3 = order.todo + order.wrong; k3 < order.idx.length; k3++) {
-        html += qRow(refs[order.idx[k3]], order.idx[k3]);
+        html += qRow(refs[order.idx[k3]], order.idx[k3], ctx);
       }
       html += '</div>';
     }
   }
   return html;
 }
-function orderBySolved(refs) {
+function orderBySolved(refs, round) {
   var todo = [], wrong = [], ok = [];
+  var G = round ? R_GRADES : GRADES;
   for (var i = 0; i < refs.length; i++) {
-    var g = GRADES[refs[i]];
+    var g = G[refs[i]];
     if (g === 'x') wrong.push(i);
     else if (g === 'o') ok.push(i);
     else todo.push(i);
@@ -3431,7 +3508,7 @@ function gqaInnerHtml(ref) {
 function viewQuestion() {
   var ref = S.list[S.idx];
   var it = ITEMS[ref];
-  var g = GRADES[ref];
+  var g = gradeOf(ref, S.ctx);
   var pos = (S.idx + 1) + ' / ' + S.list.length;
   var html = topbar('목록', (it.yg ? it.ygRound : it.rlabel) + ' · ' + it.no + '번', pos, autoNextBarHtml(ref));
   html += '<div class="qhead">';
@@ -3521,7 +3598,7 @@ function viewQuestion() {
   }
 
   html += '<section class="grading only-book">' +
-    '<button type="button" id="bookbtn" class="btn-book' + (BOOKS[ref] ? ' on' : '') + '" data-act="book" aria-pressed="' + (BOOKS[ref] ? 'true' : 'false') + '">' + (BOOKS[ref] ? '다시 볼 문제에서 빼기' : '다시 볼 문제로 표시') + '</button>' +
+    '<button type="button" id="bookbtn" class="btn-book' + (bookOf(ref, S.ctx) ? ' on' : '') + '" data-act="book" aria-pressed="' + (bookOf(ref, S.ctx) ? 'true' : 'false') + '">' + (bookOf(ref, S.ctx) ? '다시 볼 문제에서 빼기' : '다시 볼 문제로 표시') + '</button>' +
     '</section>';
 
   /* 이전 문제 · 다음 문제: '다시 볼 문제로 표시' 바로 아래 본문 흐름에 나란히(고정 하단바 아님) */
@@ -3663,8 +3740,8 @@ function openQuestion(idx) {
   S.idx = idx; S.screen = 'q';
   var ref = S.list[idx];
   if (S.gqaFocus && S.gqaFocus !== ref) S.gqaFocus = '';
-  S.picked = pickOf(ref);
-  S.revealed = !!GRADES[ref];
+  S.picked = pickOf(ref, S.ctx);
+  S.revealed = !!gradeOf(ref, S.ctx);
   S.askGemOpen = false; S.askGemOpenRef = ''; S.askGemText = '';
   S.askGemMsg = ''; S.askGemErr = false; S.askGemMsgRef = '';
   try { SS.setItem('last', JSON.stringify({ ref: ref, ctx: S.ctx })); } catch (e) {}
@@ -3783,8 +3860,9 @@ function goBack() {
 }
 
 /* ---------- state changes ---------- */
-function pickOf(ref) {
-  return Object.prototype.hasOwnProperty.call(PICKS, ref) ? PICKS[ref] : null;
+function pickOf(ref, ctx) {
+  var m = isRoundCtx(ctx) ? R_PICKS : PICKS;
+  return Object.prototype.hasOwnProperty.call(m, ref) ? m[ref] : null;
 }
 /* 채점 기록의 stamp: 지금 시각. 그 키의 이전 stamp(초기화·다른 기기의 미래 시각 기록)보다 반드시 더 새로 남긴다 */
 function stampGradeKey(ref) {
@@ -3798,20 +3876,22 @@ function stampGradeKey(ref) {
   m.stamps[ref] = iso;
   writeSyncMeta(m);
 }
-function saveGrade(ref, v) {
+function saveGrade(ref, v, ctx) {
   if (!ref || !ITEMS[ref]) return;
   if (v !== 'o' && v !== 'x') return;
-  GRADES[ref] = v;
-  try { LS.setItem(ref, v); } catch (e) {}
-  stampGradeKey(ref);
+  if (isRoundCtx(ctx)) R_GRADES[ref] = v; else GRADES[ref] = v;
+  var k = recordKey(ref, ctx);
+  try { LS.setItem(k, v); } catch (e) {}
+  stampGradeKey(k);
 }
-function savePick(ref, i) {
+function savePick(ref, i, ctx) {
   if (!ref || !ITEMS[ref]) return;
   var n = parseInt(i, 10);
   if (!(n >= 0 && n <= 4)) return;
-  PICKS[ref] = n;
-  try { LS.setItem('p:' + ref, String(n)); } catch (e) {}
-  stampSyncKey('p:' + ref);
+  if (isRoundCtx(ctx)) R_PICKS[ref] = n; else PICKS[ref] = n;
+  var k = pickKey(ref, ctx);
+  try { LS.setItem(k, String(n)); } catch (e) {}
+  stampSyncKey(k);
 }
 /* ---------- 정답 맞힘 → 3초 후 다음 문제로 자동 이동(화면을 위/아래로 움직이면 취소) ----------
    - 필기 pickOption에서 방금 맞혔을 때, 실기 submitSilgi에서 방금 맞혔을 때만 시작한다(기출·2027 예상 ef:/es: 모두 해당).
@@ -4005,11 +4085,11 @@ function pickOption(i) {
   if (!ref) return;
   var it = ITEMS[ref];
   if (!it || it.exam !== 'f') return;
-  if (S.revealed || GRADES[ref]) return;
+  if (S.revealed || gradeOf(ref, S.ctx)) return;
   var correct = '①②③④'.indexOf(it.answer);
   S.picked = i;
-  savePick(ref, i);
-  saveGrade(ref, i === correct ? 'o' : 'x');
+  savePick(ref, i, S.ctx);
+  saveGrade(ref, i === correct ? 'o' : 'x', S.ctx);
   S.revealed = true;
   applyReveal(true);
   if (i === correct) autoNextStart(ref);
@@ -4127,7 +4207,7 @@ function askGemCurRef() {
 function askGemPickedMark(ref) {
   var it = ITEMS[ref];
   if (!it || it.exam !== 'f') return '';
-  var p = (typeof S.picked === 'number') ? S.picked : ((PICKS[ref] != null) ? PICKS[ref] : null);
+  var p = (typeof S.picked === 'number') ? S.picked : pickOf(ref, S.ctx);
   if (p == null || p < 0 || p > 4) return '';
   return '①②③④⑤'[p] || '';
 }
@@ -4289,7 +4369,7 @@ function askAnalHasPending(exam, code) {
 /* 이 항목의 모든 틀린 문제 ref — 지금 목록(틀린 묶음은 최근 채점 순) 순서. 아직 목록이 없으면 항목 문제 순서. */
 function askAnalWrongRefs(ctx) {
   var out = [], refs = (S.list && S.list.length) ? S.list : buildList(ctx);
-  for (var i = 0; i < refs.length; i++) if (GRADES[refs[i]] === 'x') out.push(refs[i]);
+  for (var i = 0; i < refs.length; i++) if (gradeOf(refs[i], ctx) === 'x') out.push(refs[i]);
   return out;
 }
 function askAnalSubmit() {
@@ -5074,14 +5154,14 @@ window.webGemUpload = webGemUpload;
 function toggleBook() {
   var ref = S.list[S.idx];
   if (!ref) return;
-  var k = 'b:' + ref;
-  if (BOOKS[ref]) {
-    delete BOOKS[ref];
+  var ctx = S.ctx, k = bookKey(ref, ctx), B = isRoundCtx(ctx) ? R_BOOKS : BOOKS;
+  if (B[ref]) {
+    delete B[ref];
     /* 지운 사실도 최신 기록으로 남긴다(다른 기기에서 되살아나지 않게) */
     try { LS.setItem(k, '0'); } catch (e) {}
     stampSyncKey(k);
   } else {
-    BOOKS[ref] = 1;
+    B[ref] = 1;
     try { LS.setItem(k, '1'); } catch (e2) {}
     stampSyncKey(k);
   }
@@ -5198,7 +5278,7 @@ function submitSilgi() {
   if (!ref) return;
   var it = ITEMS[ref];
   if (!it || it.exam !== 's') return;
-  if (S.revealed || GRADES[ref]) return;
+  if (S.revealed || gradeOf(ref, S.ctx)) return;
   var ta = document.getElementById('silgianswer');
   var raw = ta ? String(ta.value || '') : '';
   var em = document.getElementById('emptymsg');
@@ -5209,7 +5289,7 @@ function submitSilgi() {
   if (em) em.hidden = true;
   S.drafts[ref] = raw;
   var ok = silgiMatch(raw, it.model);
-  saveGrade(ref, ok ? 'o' : 'x');
+  saveGrade(ref, ok ? 'o' : 'x', S.ctx);
   S.revealed = true;
   applyReveal(true);
   if (ok) autoNextStart(ref);
@@ -5219,7 +5299,7 @@ function applyGrades() {
   var ref = S.list[S.idx];
   if (!ref) return;
   var it = ITEMS[ref];
-  var g = GRADES[ref];
+  var g = gradeOf(ref, S.ctx);
   var rb = document.getElementById('resultbox');
   if (rb) {
     if (g && S.revealed) {
@@ -5257,7 +5337,7 @@ function applyGrades() {
     if (sb) sb.hidden = locked;
   }
   var bk = document.getElementById('bookbtn');
-  vSetBook(bk, !!BOOKS[ref]);
+  vSetBook(bk, bookOf(ref, S.ctx));
   try { askGemSyncUi(); } catch (eag) {}
 }
 function vSetBook(bk, on) {
@@ -5294,7 +5374,7 @@ function applyReveal(doScroll) {
   if (it.exam === 'f') {
     var correct = '①②③④'.indexOf(it.answer);
     var opts = document.querySelectorAll('.opt');
-    var locked = !!GRADES[ref] || S.revealed;
+    var locked = !!gradeOf(ref, S.ctx) || S.revealed;
     for (var i = 0; i < opts.length; i++) {
       var o = opts[i];
       var idx = parseInt(o.getAttribute('data-i'), 10);
@@ -5311,7 +5391,7 @@ function applyReveal(doScroll) {
           o.classList.add('wrong');
           if (tagMy) tagMy.style.display = 'inline-block';
         }
-      } else if (S.picked === idx && !GRADES[ref]) {
+      } else if (S.picked === idx && !gradeOf(ref, S.ctx)) {
         o.classList.add('picked');
       }
       if (o.setAttribute) o.setAttribute('aria-disabled', locked ? 'true' : 'false');
@@ -5471,7 +5551,7 @@ function onClick(e) {
     openList({ exam: S.exam, mode: 'round', round: el.getAttribute('data-round') });
   } else if (act === 'booklist') {
     S.menuScroll = window.scrollY || 0;
-    openList({ exam: S.exam, mode: 'book' });
+    openList({ exam: S.exam, mode: 'book', rm: el.getAttribute('data-rm') || 'topic' });
   } else if (act === 'openq') {
     S.listScroll = window.scrollY || 0;
     openQuestion(parseInt(el.getAttribute('data-idx'), 10));
