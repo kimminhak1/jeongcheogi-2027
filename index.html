@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261224T055418";
+window.BUILD_ID = "20261224T062819";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -1063,8 +1063,8 @@ html[data-theme="liquid"] .autonextbar { backdrop-filter: blur(14px); -webkit-ba
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="chunks/index.js?v=20261224T055418"></script>
-<script src="progress.js?v=20261224T055418"></script>
+<script src="chunks/index.js?v=20261224T062819"></script>
+<script src="progress.js?v=20261224T062819"></script>
 <script>
 /* 나눠 불러오기(lazy): 처음에는 가벼운 목차(window.EXAM_INDEX)만 받고, 문제 본문은 선택한
    과목·회차·세트의 조각(chunks/*.json)을 그때그때 받으며, 그림(figs/*.png)은 문제 화면에 들어갈 때만 부른다. */
@@ -1958,11 +1958,31 @@ function noticeFindCtx(ref) {
   return null;
 }
 function noticeOpenRef(ref, kind) {
-  /* 과목 항목 분석 알림(ref = 'anal:<exam>:<code>')은 그 항목의 목록 화면(topic)으로 이동한다 */
+  /* 과목 항목·회차·2027 예상문제 세트 분석 알림(ref = 'anal:<exam>:<code>')은 그 목록 화면으로 이동한다.
+     f/s + round-<round> → 회차 목록, ef/es + <setCode> → 2027 예상문제 세트 목록, 그 외 f/s + <code> → 과목 항목 목록 */
   if (typeof ref === 'string' && ref.indexOf('anal:') === 0) {
     var rest = ref.slice(5), ci = rest.indexOf(':');
     if (ci <= 0) return false;
     var aexam = rest.slice(0, ci), acode = rest.slice(ci + 1);
+    if (aexam === 'ef' || aexam === 'es') {
+      var ysexam = aexam === 'es' ? 's' : 'f';
+      var ysid = acode.indexOf(ysexam + '-') === 0 ? (ysexam + ':' + acode.slice(2)) : '';
+      if (!ysid || !YG_LIST[ysid] || !YG_BY_ID[ysid] || YG_BY_ID[ysid].exam !== ysexam) return false;
+      S.exam = ysexam;
+      S.menuScroll = 0;
+      S.listScroll = 0;
+      openList({ exam: ysexam, mode: 'yg', set: ysid });
+      return true;
+    }
+    if (acode.indexOf('round-') === 0) {
+      var arkey = acode.slice(6);
+      if (!ROUND_LIST[aexam] || !ROUND_LIST[aexam][arkey]) return false;
+      S.exam = aexam;
+      S.menuScroll = 0;
+      S.listScroll = 0;
+      openList({ exam: aexam, mode: 'round', round: arkey });
+      return true;
+    }
     if (!TOPIC_LIST[aexam] || !TOPIC_LIST[aexam][acode]) return false;
     S.exam = aexam;
     S.menuScroll = 0;
@@ -2077,7 +2097,7 @@ function noticeApplyMeta(P) {
   var prevExp = curRef0 ? (EXPLAINS[curRef0] || '') : '';
   var prevGem = curRef0 ? (GEMINIS[curRef0] || '') : '';
   var prevGqa = curRef0 ? (GQAS[curRef0] || '') : '';
-  var analK0 = (S.screen === 'list' && S.ctx && S.ctx.mode === 'topic') ? analKeyOfCtx(S.ctx) : '';
+  var analK0 = (S.screen === 'list' && S.ctx) ? analKeyOfCtx(S.ctx) : '';
   var prevAnal = analK0 ? (ANALYSIS[analK0] || '') : '';
   var changed = syncMergeMetaOnly(P);
   if (changed) {
@@ -2091,7 +2111,7 @@ function noticeApplyMeta(P) {
           applyReveal(false);
         }
       } else if (S.screen === 'list' && analK0 && (ANALYSIS[analK0] || '') !== prevAnal) {
-        /* 보고 있는 과목 항목의 틀린문제 분석 이미지가 새로 붙으면 목록을 다시 그린다 */
+        /* 보고 있는 과목 항목·회차의 틀린문제 분석 이미지가 새로 붙으면 목록을 다시 그린다 */
         render();
       }
     } catch (e) {}
@@ -2231,15 +2251,18 @@ function resetModalHtml() {
     '</div></div></div>';
 }
 
-/* ---------- 과목 항목만 초기화: ctx.mode === 'topic'의 문제들(refs)에 해당하는 풀이 기록만 빈 값 tombstone으로 ----------
+/* ---------- 과목 항목·회차만 초기화: ctx.mode === 'topic'/'round'의 문제들(refs)에 해당하는 풀이 기록만 빈 값 tombstone으로 ----------
    지우는 것(이 항목 문제만): 채점(ref='o'/'x'), 고른 보기(p:<ref>='0'~'4'), 답안 초안(S.drafts[ref]), 이어서 보기(SS 'last'가 이 항목이면).
    남기는 것: 다른 항목 기록, 해설 도표 연결(exp:), 제미나이 이미지(gexp:), 틀린문제 분석(anal:), 다시 볼 문제(b:),
               목록 섞기 시드(mix:), ask:*, pref:font, pref:fontface, pref:theme, gh:토큰, sync:meta.
    지운 키는 빈 값 '' + 새 stamp로 남기고 sync:reset도 새 시각으로 올려, 이 스냅샷을 올리면 다른 기기가
    (풀이 수가 줄었는데도) 그대로 적용해 이 항목만 비워지게 한다. */
 function topicRefsOf(ctx) {
-  if (!ctx || ctx.mode !== 'topic' || !TOPIC_LIST[ctx.exam]) return [];
-  return TOPIC_LIST[ctx.exam][ctx.code] || [];
+  if (!ctx) return [];
+  if (ctx.mode === 'topic' && TOPIC_LIST[ctx.exam]) return TOPIC_LIST[ctx.exam][ctx.code] || [];
+  if (ctx.mode === 'round' && ROUND_LIST[ctx.exam]) return ROUND_LIST[ctx.exam][ctx.round] || [];
+  if (ctx.mode === 'yg') return YG_LIST[ctx.set] || [];
+  return [];
 }
 function topicResetStats(ctx) {
   var refs = topicRefsOf(ctx), solved = 0, correct = 0, wrong = 0;
@@ -2284,11 +2307,12 @@ function resetTopicRecords(ctx) {
   return { cleared: keys.length, refs: refs };
 }
 function askTopicReset() {
-  if (!S.ctx || S.ctx.mode !== 'topic') return;
+  if (!S.ctx || (S.ctx.mode !== 'topic' && S.ctx.mode !== 'round' && S.ctx.mode !== 'yg')) return;
   var ctx = S.ctx, info = listInfo(ctx), st = topicResetStats(ctx);
   if (!st.solved) return;
+  var otherWord = ctx.mode === 'round' ? '다른 회차와' : (ctx.mode === 'yg' ? '다른 세트와' : '다른 항목과');
   var msg = "'" + info.title + "'의 풀이 기록(푼 문제 " + st.solved + "개 · 맞힌 " + st.correct + "개 · 틀린 " + st.wrong +
-    "개)만 초기화할까요?\n\n다른 항목과 해설 도표·제미나이 이미지는 유지됩니다.";
+    "개)만 초기화할까요?\n\n" + otherWord + ' 해설 도표·제미나이 이미지는 유지됩니다.';
   var ok = false;
   try {
     if (typeof window !== 'undefined' && typeof window.confirm === 'function') ok = !!window.confirm(msg);
@@ -3039,9 +3063,10 @@ function viewYegam() {
       var refs = YG_LIST[set.id] || [];
       var st = statsRefs(refs);
       var sub = set.label + ' · ' + refs.length + '문항' + (st.solved ? ' · 푼 ' + st.solved + ' · 맞힘 ' + st.correct : '');
-      html += '<button type="button" class="row" data-act="ygset" data-set="' + esc(set.id) + '">' +
+      html += '<button type="button" class="row row-topic" data-act="ygset" data-set="' + esc(set.id) + '">' +
         '<span class="row-l"><span class="row-title">' + esc(set.round) + '</span>' +
-        '<span class="row-sub">' + esc(sub) + '</span></span></button>';
+        '<span class="row-sub">' + esc(sub) + '</span></span>' +
+        topicGaugeHtml(st) + '</button>';
     }
     html += '</div>';
   }
@@ -3086,8 +3111,10 @@ function viewRounds() {
     var refs = ROUND_LIST[exam][rd.key] || [];
     var st = statsRefs(refs);
     var sub = refs.length + '문항' + (rd.date ? ' · ' + rd.date : '') + (st.solved ? ' · 푼 ' + st.solved + ' · 맞힘 ' + st.correct : '');
-    html += '<button type="button" class="row" data-act="round" data-round="' + esc(rd.key) + '">' +
-      '<span class="row-l"><span class="row-title">' + esc(rd.label) + '</span><span class="row-sub">' + esc(sub) + '</span></span></button>';
+    /* 주요항목별(topicRow)과 똑같은 캡슐형 진도 게이지(.row-topic / .tprog) */
+    html += '<button type="button" class="row row-topic" data-act="round" data-round="' + esc(rd.key) + '">' +
+      '<span class="row-l"><span class="row-title">' + esc(rd.label) + '</span><span class="row-sub">' + esc(sub) + '</span></span>' +
+      topicGaugeHtml(st) + '</button>';
   }
   html += '</div>';
   return html;
@@ -3111,8 +3138,14 @@ function viewSearch() {
   return html;
 }
 function analKeyOfCtx(ctx) {
-  if (!ctx || ctx.mode !== 'topic') return '';
-  return 'anal:' + ctx.exam + ':' + ctx.code;
+  if (!ctx) return '';
+  if (ctx.mode === 'topic') return 'anal:' + ctx.exam + ':' + ctx.code;
+  /* 회차별 분석 키: anal:<exam>:round-<round> (예: anal:f:round-2026-3 → analysis/f_round-2026-3.png) */
+  if (ctx.mode === 'round') return 'anal:' + ctx.exam + ':round-' + ctx.round;
+  /* 2027 예상문제 세트: anal:ef:<setCode> / anal:es:<setCode>
+     setCode = 세트 id의 ':'를 '-'로 바꾼 값 (예: f:2026-12-23-1 → f-2026-12-23-1 → anal:ef:f-2026-12-23-1 → analysis/ef_f-2026-12-23-1.png) */
+  if (ctx.mode === 'yg') return 'anal:' + (ctx.exam === 's' ? 'es' : 'ef') + ':' + String(ctx.set || '').replace(/:/g, '-');
+  return '';
 }
 function countWrongRefs(refs) {
   var n = 0;
@@ -3141,20 +3174,24 @@ function viewList() {
   var st = statsRefs(refs);
   var canMix = ctx.mode !== 'search'; /* 찾은 문제 목록에는 Random 버튼을 두지 않는다 */
   var isTopic = ctx.mode === 'topic';
+  var isRound = ctx.mode === 'round';
+  var isYg = ctx.mode === 'yg';
+  var isAnal = isTopic || isRound || isYg; /* 주요항목별·회차별·2027 예상문제 세트 모두 Random·틀린문제 분석·문제 기록 초기화 3버튼 */
   var mixSeed = canMix ? mixSeedOf(ctx) : '';
   var html = topbar('뒤로', ctx.mode === 'yg' ? '2027 예상문제' : (examName(ctx.exam) + ' 기출문제'), '');
   var randomBtn = canMix ? ('<button type="button" class="mixbtn' + (mixSeed ? ' on' : '') + '" data-act="random" aria-pressed="' + (mixSeed ? 'true' : 'false') + '"' + (refs.length < 2 ? ' disabled' : '') + '>Random</button>') : '';
   var rightBtns = randomBtn;
-  if (isTopic) {
-    /* 과목 항목 화면: Random 옆에 [틀린문제 분석], [문제 기록 초기화] */
+  if (isAnal) {
+    /* 과목 항목·회차·2027 예상문제 세트 화면: Random 옆에 [틀린문제 분석], [문제 기록 초기화] */
+    var scopeWord = isRound ? '회차' : (isYg ? '세트' : '항목');
     var wrongN = countWrongRefs(refs);
     var analOn = !!(ANALYSIS[analKeyOfCtx(ctx)] || '');
     rightBtns = '<div class="list-acts">' + randomBtn +
       '<button type="button" class="analbtn' + (analOn ? ' on' : '') + '" data-act="analask"' + (wrongN ? '' : ' disabled') +
-      ' title="' + (wrongN ? '이 항목에서 틀린 문제를 모아 종합 분석 이미지를 요청해요' : '틀린 문제 없음') +
+      ' title="' + (wrongN ? '이 ' + scopeWord + '에서 틀린 문제를 모아 종합 분석 이미지를 요청해요' : '틀린 문제 없음') +
       '" aria-label="' + (wrongN ? '틀린문제 분석' : '틀린문제 분석: 틀린 문제 없음') + '">틀린문제 분석</button>' +
       '<button type="button" class="rstbtn" data-act="topicreset"' + (st.solved ? '' : ' disabled') +
-      ' title="' + (st.solved ? '이 항목의 풀이 기록만 초기화해요' : '푼 문제 없음') +
+      ' title="' + (st.solved ? '이 ' + scopeWord + '의 풀이 기록만 초기화해요' : '푼 문제 없음') +
       '" aria-label="' + (st.solved ? '문제 기록 초기화' : '문제 기록 초기화: 푼 문제 없음') + '">문제 기록 초기화</button>' +
       '</div>';
   }
@@ -3167,7 +3204,7 @@ function viewList() {
   if (S.listMsg && S.listMsgCtx === mixCtxKey(ctx)) {
     html += '<p class="note listmsg' + (S.listMsgErr ? ' err' : '') + '" id="listmsg" role="status">' + esc(S.listMsg) + '</p>';
   }
-  if (isTopic) {
+  if (isAnal) {
     var analPath = ANALYSIS[analKeyOfCtx(ctx)] || '';
     if (analPath) html += analCardHtml(analPath);
   }
@@ -4256,16 +4293,19 @@ function askAnalWrongRefs(ctx) {
   return out;
 }
 function askAnalSubmit() {
-  if (!S.ctx || S.ctx.mode !== 'topic') return '';
+  if (!S.ctx || (S.ctx.mode !== 'topic' && S.ctx.mode !== 'round' && S.ctx.mode !== 'yg')) return '';
   var ctx = S.ctx, info = listInfo(ctx), ck = mixCtxKey(ctx);
+  var aexam = ctx.exam, code = ctx.code;
+  if (ctx.mode === 'round') code = 'round-' + ctx.round;
+  else if (ctx.mode === 'yg') { aexam = ctx.exam === 's' ? 'es' : 'ef'; code = String(ctx.set || '').replace(/:/g, '-'); }
   S.listMsgCtx = ck; S.listMsgErr = false;
   var refs = askAnalWrongRefs(ctx);
   if (!refs.length) { S.listMsg = '틀린 문제가 없어요.'; S.listMsgErr = true; render(); return S.listMsg; }
-  if (askAnalHasPending(ctx.exam, ctx.code)) {
+  if (askAnalHasPending(aexam, code)) {
     S.listMsg = "이미 분석 대기 중이에요 · 홈에서 'GitHub에 올리기'를 눌러 주세요.";
     render(); return S.listMsg;
   }
-  var entry = { id: askAnalNewId(), exam: ctx.exam, code: ctx.code, title: info.title, wrong_refs: refs, at: askGemNowIso() };
+  var entry = { id: askAnalNewId(), exam: aexam, code: code, title: info.title, wrong_refs: refs, at: askGemNowIso() };
   var q = askAnalLoad();
   q.pending.push(entry);
   askAnalStore(q);
