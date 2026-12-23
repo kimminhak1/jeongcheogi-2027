@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261224T073559";
+window.BUILD_ID = "20261224T082018";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -1063,8 +1063,8 @@ html[data-theme="liquid"] .autonextbar { backdrop-filter: blur(14px); -webkit-ba
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="chunks/index.js?v=20261224T073559"></script>
-<script src="progress.js?v=20261224T073559"></script>
+<script src="chunks/index.js?v=20261224T082018"></script>
+<script src="progress.js?v=20261224T082018"></script>
 <script>
 /* 나눠 불러오기(lazy): 처음에는 가벼운 목차(window.EXAM_INDEX)만 받고, 문제 본문은 선택한
    과목·회차·세트의 조각(chunks/*.json)을 그때그때 받으며, 그림(figs/*.png)은 문제 화면에 들어갈 때만 부른다. */
@@ -1093,85 +1093,83 @@ var R_PICKS = {};  // 회차별 전용 고른 보기(rp:<ref>): ref → 0~4
 var R_BOOKS = {};  // 회차별 전용 다시 볼 문제 표시(rb:<ref>): ref → 1
 var EXPLAINS = {};
 var BUILTIN_EXPLAINS = {
-  'es:2026-12-20:1': 'explain/es_2026_12_20_1.png',
-  'f:2023-1:11': 'explain/f_2023_1_11.png',
-  'f:2023-1:14': 'explain/f_2023_1_14.png',
-  'f:2023-1:4': 'explain/f_2023_1_4.png',
-  'f:2023-1:5': 'explain/f_2023_1_5.png',
-  'f:2023-1:7': 'explain/f_2023_1_7.png',
-  'f:2023-2:15': 'explain/f_2023_2_15.png',
-  'f:2023-2:16': 'explain/f_2023_2_16.png',
-  'f:2023-3:10': 'explain/f_2023_3_10.png',
-  'f:2023-3:11': 'explain/f_2023_3_11.png',
-  'f:2023-3:17': 'explain/f_2023_3_17.png',
-  'f:2023-3:3': 'explain/f_2023_3_3.png',
-  'f:2023-3:7': 'explain/f_2023_3_7.png',
-  'f:2023-3:77': 'explain/f_2023_3_77.png',
-  'f:2024-1:1': 'explain/f_2024_1_1.png',
-  'f:2024-1:15': 'explain/f_2024_1_15.png',
-  'f:2024-1:16': 'explain/f_2024_1_16.png',
-  'f:2024-1:20': 'explain/f_2024_1_20.png',
-  'f:2024-1:7': 'explain/f_2024_1_7.png',
-  'f:2024-1:8': 'explain/f_2024_1_8.png',
-  'f:2024-2:10': 'explain/f_2024_2_10.png',
-  'f:2024-2:2': 'explain/f_2024_2_2.png',
-  'f:2024-2:20': 'explain/f_2024_2_20.png',
-  'f:2024-2:64': 'explain/f_2024_2_64.png',
-  'f:2024-2:8': 'explain/f_2024_2_8.png',
-  'f:2024-3:10': 'explain/f_2024_3_10.png',
-  'f:2024-3:13': 'explain/f_2024_3_13.png',
-  'f:2024-3:14': 'explain/f_2024_3_14.png',
-  'f:2024-3:3': 'explain/f_2024_3_3.png',
-  'f:2024-3:7': 'explain/f_2024_3_7.png',
-  'f:2025-1:12': 'explain/f_2025_1_12.png',
-  'f:2025-1:18': 'explain/f_2025_1_18.png',
-  'f:2025-1:19': 'explain/f_2025_1_19.png',
-  'f:2025-1:2': 'explain/f_2025_1_2.png',
-  'f:2025-1:3': 'explain/f_2025_1_3.png',
-  'f:2025-1:4': 'explain/f_2025_1_4.png',
-  'f:2025-1:40': 'explain/f_2025_1_40.png',
-  'f:2025-1:8': 'explain/f_2025_1_8.png',
-  'f:2025-2:1': 'explain/f_2025_2_1.png',
-  'f:2025-2:11': 'explain/f_2025_2_11.png',
-  'f:2025-2:15': 'explain/f_2025_2_15.png',
-  'f:2025-2:20': 'explain/f_2025_2_20.png',
-  'f:2025-2:4': 'explain/f_2025_2_4.png',
-  'f:2025-2:5': 'explain/f_2025_2_5.png',
-  'f:2025-2:6': 'explain/f_2025_2_6.png',
-  'f:2025-3:10': 'explain/f_2025_3_10.png',
-  'f:2025-3:19': 'explain/f_2025_3_19.png',
-  'f:2025-3:4': 'explain/f_2025_3_4.png',
-  'f:2026-1:5': 'explain/f_2026_1_5.png',
-  'f:2026-2:14': 'explain/f_2026_2_14.png',
-  'f:2026-2:20': 'explain/f_2026_2_20.png',
-  's:2020-4:16': 'explain/s_2020_4_16.png',
-  's:2026-3:11': 'explain/s_2026_3_11.png'
+  'es:2026-12-20:1': 'explain/es_2026_12_20_1.webp',
+  'f:2023-1:11': 'explain/f_2023_1_11.webp',
+  'f:2023-1:14': 'explain/f_2023_1_14.webp',
+  'f:2023-1:4': 'explain/f_2023_1_4.webp',
+  'f:2023-1:5': 'explain/f_2023_1_5.webp',
+  'f:2023-1:7': 'explain/f_2023_1_7.webp',
+  'f:2023-2:15': 'explain/f_2023_2_15.webp',
+  'f:2023-2:16': 'explain/f_2023_2_16.webp',
+  'f:2023-3:10': 'explain/f_2023_3_10.webp',
+  'f:2023-3:11': 'explain/f_2023_3_11.webp',
+  'f:2023-3:17': 'explain/f_2023_3_17.webp',
+  'f:2023-3:3': 'explain/f_2023_3_3.webp',
+  'f:2023-3:7': 'explain/f_2023_3_7.webp',
+  'f:2023-3:77': 'explain/f_2023_3_77.webp',
+  'f:2024-1:1': 'explain/f_2024_1_1.webp',
+  'f:2024-1:15': 'explain/f_2024_1_15.webp',
+  'f:2024-1:16': 'explain/f_2024_1_16.webp',
+  'f:2024-1:20': 'explain/f_2024_1_20.webp',
+  'f:2024-1:7': 'explain/f_2024_1_7.webp',
+  'f:2024-1:8': 'explain/f_2024_1_8.webp',
+  'f:2024-2:10': 'explain/f_2024_2_10.webp',
+  'f:2024-2:2': 'explain/f_2024_2_2.webp',
+  'f:2024-2:20': 'explain/f_2024_2_20.webp',
+  'f:2024-2:64': 'explain/f_2024_2_64.webp',
+  'f:2024-2:8': 'explain/f_2024_2_8.webp',
+  'f:2024-3:10': 'explain/f_2024_3_10.webp',
+  'f:2024-3:13': 'explain/f_2024_3_13.webp',
+  'f:2024-3:14': 'explain/f_2024_3_14.webp',
+  'f:2024-3:3': 'explain/f_2024_3_3.webp',
+  'f:2024-3:7': 'explain/f_2024_3_7.webp',
+  'f:2025-1:12': 'explain/f_2025_1_12.webp',
+  'f:2025-1:18': 'explain/f_2025_1_18.webp',
+  'f:2025-1:19': 'explain/f_2025_1_19.webp',
+  'f:2025-1:2': 'explain/f_2025_1_2.webp',
+  'f:2025-1:3': 'explain/f_2025_1_3.webp',
+  'f:2025-1:4': 'explain/f_2025_1_4.webp',
+  'f:2025-1:40': 'explain/f_2025_1_40.webp',
+  'f:2025-1:8': 'explain/f_2025_1_8.webp',
+  'f:2025-2:1': 'explain/f_2025_2_1.webp',
+  'f:2025-2:11': 'explain/f_2025_2_11.webp',
+  'f:2025-2:15': 'explain/f_2025_2_15.webp',
+  'f:2025-2:20': 'explain/f_2025_2_20.webp',
+  'f:2025-2:4': 'explain/f_2025_2_4.webp',
+  'f:2025-2:5': 'explain/f_2025_2_5.webp',
+  'f:2025-2:6': 'explain/f_2025_2_6.webp',
+  'f:2025-3:10': 'explain/f_2025_3_10.webp',
+  'f:2025-3:19': 'explain/f_2025_3_19.webp',
+  'f:2025-3:4': 'explain/f_2025_3_4.webp',
+  'f:2026-1:5': 'explain/f_2026_1_5.webp',
+  'f:2026-2:14': 'explain/f_2026_2_14.webp',
+  'f:2026-2:20': 'explain/f_2026_2_20.webp',
+  's:2020-4:16': 'explain/s_2020_4_16.webp',
+  's:2026-3:11': 'explain/s_2026_3_11.webp'
 };
 var BUILTIN_GEMINI = {
-  'f:2023-1:14': 'gemini/f_2023_1_14.png',
-  'f:2023-1:5': 'gemini/f_2023_1_5.png',
-  'f:2023-1:7': 'gemini/f_2023_1_7.png',
-  'f:2023-2:16': 'gemini/f_2023_2_16.png',
-  'f:2023-3:17': 'gemini/f_2023_3_17.png',
-  'f:2023-3:77': 'gemini/f_2023_3_77.png',
-  'f:2024-1:16': 'gemini/f_2024_1_16.png',
-  'f:2024-2:10': 'gemini/f_2024_2_10.png',
-  'f:2024-2:20': 'gemini/f_2024_2_20.png',
-  'f:2024-2:64': 'gemini/f_2024_2_64.png',
-  'f:2024-2:8': 'gemini/f_2024_2_8.png',
-  'f:2024-3:10': 'gemini/f_2024_3_10.png',
-  'f:2024-3:14': 'gemini/f_2024_3_14.png',
-  'f:2025-1:2': 'gemini/f_2025_1_2.png',
-  'f:2025-3:10': 'gemini/f_2025_3_10.png',
-  'f:2025-3:19': 'gemini/f_2025_3_19.png',
-  'f:2025-3:4': 'gemini/f_2025_3_4.png',
-  'f:2026-1:5': 'gemini/f_2026_1_5.png',
-  'f:2026-2:20': 'gemini/f_2026_2_20.png',
-  's:2020-4:16': 'gemini/s_2020_4_16.png'
+  'f:2023-1:14': 'gemini/f_2023_1_14.webp',
+  'f:2023-1:5': 'gemini/f_2023_1_5.webp',
+  'f:2023-1:7': 'gemini/f_2023_1_7.webp',
+  'f:2023-2:16': 'gemini/f_2023_2_16.webp',
+  'f:2023-3:17': 'gemini/f_2023_3_17.webp',
+  'f:2023-3:77': 'gemini/f_2023_3_77.webp',
+  'f:2024-1:16': 'gemini/f_2024_1_16.webp',
+  'f:2024-2:10': 'gemini/f_2024_2_10.webp',
+  'f:2024-2:20': 'gemini/f_2024_2_20.webp',
+  'f:2024-2:64': 'gemini/f_2024_2_64.webp',
+  'f:2024-2:8': 'gemini/f_2024_2_8.webp',
+  'f:2024-3:10': 'gemini/f_2024_3_10.webp',
+  'f:2024-3:14': 'gemini/f_2024_3_14.webp',
+  'f:2025-1:2': 'gemini/f_2025_1_2.webp',
+  'f:2025-3:10': 'gemini/f_2025_3_10.webp',
+  'f:2025-3:19': 'gemini/f_2025_3_19.webp',
+  'f:2025-3:4': 'gemini/f_2025_3_4.webp',
+  'f:2026-1:5': 'gemini/f_2026_1_5.webp',
+  'f:2026-2:20': 'gemini/f_2026_2_20.webp',
+  's:2020-4:16': 'gemini/s_2020_4_16.webp'
 };
 var BUILTIN_ANALYSIS = {
-  'anal:f:SD.1': 'analysis/f_SD.1.png',
-  'anal:f:SD.2': 'analysis/f_SD.2.png'
 };
 var BUILTIN_GQA = {
   'f:2024-3:14': 'gqa/f_2024_3_14.json'
@@ -1544,7 +1542,7 @@ function loadStorage() {
     if (Object.prototype.hasOwnProperty.call(BUILTIN_GEMINI, gk) && ITEMS[gk] && !GEMINIS[gk]) GEMINIS[gk] = BUILTIN_GEMINI[gk];
   }
   for (var ak in BUILTIN_ANALYSIS) {
-    if (Object.prototype.hasOwnProperty.call(BUILTIN_ANALYSIS, ak) && !ANALYSIS[ak]) ANALYSIS[ak] = BUILTIN_ANALYSIS[ak];
+    if (Object.prototype.hasOwnProperty.call(BUILTIN_ANALYSIS, ak) && !ANALYSIS[ak] && localStorage.getItem(ak) === null) ANALYSIS[ak] = BUILTIN_ANALYSIS[ak];
   }
   /* BUILTIN_GQA(빌드 내장 gqa/*.json) 채우기 — PC 빌드·소스 공용(localStorage 값이 있으면 그쪽 우선) */
   if (typeof BUILTIN_GQA !== 'undefined') {
@@ -2225,12 +2223,49 @@ function noticeInit() {
 /* ---------- 피클 작업 완료 알림(ask:notice) 끝 ---------- */
 
 /* ---------- 문제 기록 초기화 ----------
-   지우는 것: 채점(ref='o'/'x')·고른 보기(p:<ref>='0'~'4')·답안 초안·이어서 보기 위치.
-   남기는 것: 해설 도표 연결(exp:<ref>), 도표 파일(explain/*.png), 해설 데이터,
+   지우는 것: 채점(ref='o'/'x')·고른 보기(p:<ref>='0'~'4')·답안 초안·이어서 보기 위치,
+              그리고 필기·실기·2027 예상문제의 모든 틀린문제 종합 분석(anal:* 연결 + 이미지 파일 삭제 요청).
+   남기는 것: 해설 도표 연결(exp:<ref>), 도표 파일(explain/*), 해설 데이터,
               요약노트 연결(note:<ref>), 요약노트 발췌(notes/*.png),
               다시 볼 문제 표시(b:<ref>), ask:*(설명 요청·모니터링·마지막 문제), pref:font, pref:fontface, pref:theme, gh:토큰, sync:meta.
    지운 키는 removeItem 하지 않고 빈 값 '' + 새 stamp로 남긴다. 그 스냅샷을 'GitHub에 올리기'로 올리면
-   다른 기기도 통째로 교체되어 빈 값이 남는다(옛 채점 기록이 되살아나지 않는다). */
+   다른 기기도 통째로 교체되어 빈 값이 남는다(옛 채점 기록이 되살아나지 않는다).
+   지운 틀린문제 종합 분석은 ask:analysis.delete_pending에 {key, file, at}로 넣어 피클이 실제 이미지 파일을 지운다. */
+function analKeyValue(key) {
+  /* anal:<exam>:<code> 키의 지금 값: localStorage 값 우선, 없으면 ANALYSIS(빌드 내장 포함) */
+  var v = null;
+  try { v = LS.getItem(key); } catch (e) {}
+  if (v) return String(v);
+  if (typeof ANALYSIS !== 'undefined' && ANALYSIS[key]) return String(ANALYSIS[key]);
+  return (v == null) ? '' : String(v);
+}
+function analKeysWithValue() {
+  /* 값이 있는 모든 anal:* 키 -> {key: 파일경로}. LS에 빈 값 tombstone이 있으면 내장 ANALYSIS라도 되살리지 않는다. */
+  var out = {}, k;
+  try {
+    for (var i = 0; i < LS.length; i++) {
+      k = LS.key(i);
+      if (k && k.indexOf('anal:') === 0) {
+        var v = String(LS.getItem(k) || '');
+        if (v) out[k] = v;
+      }
+    }
+  } catch (e) {}
+  if (typeof ANALYSIS !== 'undefined') {
+    for (k in ANALYSIS) if (Object.prototype.hasOwnProperty.call(ANALYSIS, k) && k.indexOf('anal:') === 0 && ANALYSIS[k] && !out[k]) {
+      var lsv = null; try { lsv = LS.getItem(k); } catch (e0) {}
+      if (lsv === null || lsv === undefined) out[k] = String(ANALYSIS[k]);
+    }
+  }
+  return out;
+}
+function analCtxOfKey(key) {
+  /* 'anal:<exam>:<code>' -> {exam, code} (형식이 아니면 null) */
+  if (!key || key.indexOf('anal:') !== 0) return null;
+  var rest = key.slice(5), i = rest.indexOf(':');
+  if (i <= 0 || i >= rest.length - 1) return null;
+  return { exam: rest.slice(0, i), code: rest.slice(i + 1) };
+}
 function resetProblemKeys() {
   /* 지금 저장된 문제 풀이 기록 중 값이 있는 키만 모은다(이미 빈 값인 흔적은 다시 건드리지 않는다) */
   var out = [];
@@ -2245,6 +2280,9 @@ function resetProblemKeys() {
       else if (pickKeyRef(k) && /^[0-4]$/.test(v)) out.push(k);
     }
   } catch (e) {}
+  /* 필기·실기·2027 예상문제의 모든 틀린문제 종합 분석(anal:*)도 함께 지운다 */
+  var am = analKeysWithValue();
+  for (var ak in am) if (Object.prototype.hasOwnProperty.call(am, ak)) out.push(ak);
   out.sort();
   return out;
 }
@@ -2269,6 +2307,7 @@ function resetStampNow(meta, keys, extraIso) {
 }
 function resetProblemRecords() {
   var keys = resetProblemKeys();
+  var analMap = analKeysWithValue();
   var meta = readSyncMeta();
   var oldReset = '';
   try { oldReset = LS.getItem(SYNC_RESET_KEY) || ''; } catch (e0) {}
@@ -2281,22 +2320,29 @@ function resetProblemRecords() {
   /* 초기화 시각(sync:reset): 이 스냅샷을 받은 다른 기기는 풀이 수 규칙과 상관없이 초기화 상태를 그대로 적용한다.
      초기화 버튼을 누르면 어떤 규칙도 막지 않는다 — 기록은 즉시 0으로 비우고 sync:reset을 지금(이전 값보다 크게) 남긴다. */
   try { LS.setItem(SYNC_RESET_KEY, stamp); } catch (e1) {}
+  /* 틀린문제 종합 분석(anal:*): 필기·실기·2027 예상문제 전부 실제 파일 삭제 요청(ask:analysis.delete_pending) + 대기 요청 정리 */
+  var analKeys = [], iso = askGemNowIso();
+  for (var ak in analMap) if (Object.prototype.hasOwnProperty.call(analMap, ak)) analKeys.push(ak);
+  analKeys.sort();
+  for (var ai = 0; ai < analKeys.length; ai++) askAnalMarkDeleted(analKeys[ai], analMap[analKeys[ai]], iso);
+  askAnalDropPending('', '');
   /* 화면·세션의 풀이 진행 상태도 비운다 */
   S.drafts = {};
   S.picked = null;
   S.revealed = false;
   try { SS.removeItem('last'); } catch (e2) {}
   loadStorage();
-  return { cleared: keys.length, explains: resetExplainCount() };
+  return { cleared: keys.length, explains: resetExplainCount(), analyses: analKeys.length };
 }
 function doProblemReset() {
   var r = resetProblemRecords();
   if (!r.cleared) return '초기화할 문제 기록이 없어요 · 해설 도표 ' + r.explains + '개는 그대로예요';
-  return '문제 기록 ' + r.cleared + '개를 초기화했어요 · 해설 도표 ' + r.explains + '개는 그대로예요';
+  return '문제 기록 ' + r.cleared + '개' + (r.analyses ? '와 틀린문제 종합 분석 ' + r.analyses + '개' : '') +
+    '를 초기화했어요 · 해설 도표 ' + r.explains + '개는 그대로예요';
 }
 function resetSectionHtml() {
   var h = '<section class="setting" id="resetsec"><div class="setting-title">문제 기록 초기화</div>';
-  h += '<p class="setting-note">푼 문제 기록(맞음·틀림, 고른 보기, 답안 초안)을 모두 지우고 처음 상태로 되돌려요. 피클이 만든 해설 도표와 설명, ‘다시 볼 문제’ 표시는 그대로 남아요.</p>';
+  h += '<p class="setting-note">푼 문제 기록(맞음·틀림, 고른 보기, 답안 초안)과 틀린문제 종합 분석을 모두 지우고 처음 상태로 되돌려요. 틀린문제 종합 분석도 함께 초기화·삭제됩니다. 피클이 만든 해설 도표와 설명, ‘다시 볼 문제’ 표시는 그대로 남아요.</p>';
   h += '<button type="button" class="resetbtn" data-act="resetask">문제 기록 초기화</button>';
   if (S.resetMsg) h += '<p class="resetmsg" id="resetmsg" role="status">' + esc(S.resetMsg) + '</p>';
   h += '</section>';
@@ -2307,17 +2353,18 @@ function resetModalHtml() {
     '<div class="resetbg" data-act="resetcancel" aria-hidden="true"></div>' +
     '<div class="resetcard">' +
     '<h2 class="resettitle" id="resettitle">문제 기록 초기화</h2>' +
-    '<p class="resettext">푼 문제 기록을 모두 지웁니다.<br>해설 도표와 설명은 그대로 남습니다.</p>' +
-    '<p class="resettext sub">지우는 것: 맞음·틀림 결과, 고른 보기, 답안 초안<br>남는 것: 피클이 그린 해설 도표와 설명, 다시 볼 문제 표시</p>' +
+    '<p class="resettext">푼 문제 기록과 틀린문제 종합 분석을 모두 지웁니다.<br>해설 도표와 설명은 그대로 남습니다.</p>' +
+    '<p class="resettext sub">지우는 것: 맞음·틀림 결과, 고른 보기, 답안 초안, 틀린문제 종합 분석(함께 초기화·삭제)<br>남는 것: 피클이 그린 해설 도표와 설명, 다시 볼 문제 표시</p>' +
     '<div class="resetbtns">' +
     '<button type="button" class="resetcancel" data-act="resetcancel">취소</button>' +
     '<button type="button" class="resetok" data-act="resetconfirm">초기화</button>' +
     '</div></div></div>';
 }
 
-/* ---------- 과목 항목·회차만 초기화: ctx.mode === 'topic'/'round'의 문제들(refs)에 해당하는 풀이 기록만 빈 값 tombstone으로 ----------
-   지우는 것(이 항목 문제만): 채점(ref='o'/'x'), 고른 보기(p:<ref>='0'~'4'), 답안 초안(S.drafts[ref]), 이어서 보기(SS 'last'가 이 항목이면).
-   남기는 것: 다른 항목 기록, 해설 도표 연결(exp:), 제미나이 이미지(gexp:), 틀린문제 분석(anal:), 다시 볼 문제(b:),
+/* ---------- 과목 항목·회차만 초기화: ctx.mode === 'topic'/'round'/'yg'의 문제들(refs)에 해당하는 풀이 기록만 빈 값 tombstone으로 ----------
+   지우는 것(이 항목 문제만): 채점(ref='o'/'x'), 고른 보기(p:<ref>='0'~'4'), 답안 초안(S.drafts[ref]), 이어서 보기(SS 'last'가 이 항목이면),
+                        이 항목·회차·세트의 틀린문제 종합 분석(anal:<exam>:<code> 연결 + 이미지 삭제 요청, ask:analysis.pending의 그 항목 요청).
+   남기는 것: 다른 항목 기록, 해설 도표 연결(exp:), 제미나이 이미지(gexp:), 다시 볼 문제(b:),
               목록 섞기 시드(mix:), ask:*, pref:font, pref:fontface, pref:theme, gh:토큰, sync:meta.
    지운 키는 빈 값 '' + 새 stamp로 남기고 sync:reset도 새 시각으로 올려, 이 스냅샷을 올리면 다른 기기가
    (풀이 수가 줄었는데도) 그대로 적용해 이 항목만 비워지게 한다. */
@@ -2352,7 +2399,10 @@ function topicResetKeys(ctx, refs) {
 }
 function resetTopicRecords(ctx) {
   var refs = topicRefsOf(ctx), keys = topicResetKeys(ctx, refs);
-  if (!keys.length) return { cleared: 0, refs: refs };
+  var analKey = analKeyOfCtx(ctx), analVal = analKey ? analKeyValue(analKey) : '';
+  if (analVal) keys.push(analKey);
+  keys.sort();
+  if (!keys.length) return { cleared: 0, refs: refs, analyses: 0 };
   var meta = readSyncMeta();
   var oldReset = '';
   try { oldReset = LS.getItem(SYNC_RESET_KEY) || ''; } catch (e0) {}
@@ -2363,6 +2413,12 @@ function resetTopicRecords(ctx) {
   }
   writeSyncMeta(meta);
   try { LS.setItem(SYNC_RESET_KEY, stamp); } catch (e1) {}
+  if (analVal) {
+    /* 이 항목의 틀린문제 종합 분석도 함께 초기화: 실제 파일 삭제 요청 + 아직 안 만든 분석 대기 요청 정리 */
+    askAnalMarkDeleted(analKey, analVal, askGemNowIso());
+    var parts = analCtxOfKey(analKey);
+    if (parts) askAnalDropPending(parts.exam, parts.code);
+  }
   for (var j = 0; j < refs.length; j++) { try { delete S.drafts[refs[j]]; } catch (e2) {} }
   try {
     var last = getLast();
@@ -2370,15 +2426,16 @@ function resetTopicRecords(ctx) {
   } catch (e3) {}
   S.picked = null; S.revealed = false;
   loadStorage();
-  return { cleared: keys.length, refs: refs };
+  return { cleared: keys.length, refs: refs, analyses: analVal ? 1 : 0 };
 }
 function askTopicReset() {
   if (!S.ctx || (S.ctx.mode !== 'topic' && S.ctx.mode !== 'round' && S.ctx.mode !== 'yg')) return;
   var ctx = S.ctx, info = listInfo(ctx), st = topicResetStats(ctx);
-  if (!st.solved) return;
+  var analKey = analKeyOfCtx(ctx), analVal = analKey ? analKeyValue(analKey) : '';
+  if (!st.solved && !analVal) return;
   var otherWord = ctx.mode === 'round' ? '다른 회차와' : (ctx.mode === 'yg' ? '다른 세트와' : '다른 항목과');
   var msg = "'" + info.title + "'의 풀이 기록(푼 문제 " + st.solved + "개 · 맞힌 " + st.correct + "개 · 틀린 " + st.wrong +
-    "개)만 초기화할까요?\n\n" + otherWord + ' 해설 도표·제미나이 이미지는 유지됩니다.';
+    "개)만 초기화할까요?\n\n" + otherWord + ' 해설 도표·제미나이 이미지는 유지됩니다.\n틀린문제 종합 분석도 함께 초기화·삭제됩니다.';
   var ok = false;
   try {
     if (typeof window !== 'undefined' && typeof window.confirm === 'function') ok = !!window.confirm(msg);
@@ -3266,9 +3323,9 @@ function viewList() {
       '<button type="button" class="analbtn' + (analOn ? ' on' : '') + '" data-act="analask"' + (wrongN ? '' : ' disabled') +
       ' title="' + (wrongN ? '이 ' + scopeWord + '에서 틀린 문제를 모아 종합 분석 이미지를 요청해요' : '틀린 문제 없음') +
       '" aria-label="' + (wrongN ? '틀린문제 분석' : '틀린문제 분석: 틀린 문제 없음') + '">틀린문제 분석</button>' +
-      '<button type="button" class="rstbtn" data-act="topicreset"' + (st.solved ? '' : ' disabled') +
-      ' title="' + (st.solved ? '이 ' + scopeWord + '의 풀이 기록만 초기화해요' : '푼 문제 없음') +
-      '" aria-label="' + (st.solved ? '문제 기록 초기화' : '문제 기록 초기화: 푼 문제 없음') + '">문제 기록 초기화</button>' +
+      '<button type="button" class="rstbtn" data-act="topicreset"' + ((st.solved || analOn) ? '' : ' disabled') +
+      ' title="' + ((st.solved || analOn) ? '이 ' + scopeWord + '의 풀이 기록과 틀린문제 종합 분석을 함께 초기화해요' : '푼 문제 없음') +
+      '" aria-label="' + ((st.solved || analOn) ? '문제 기록 초기화' : '문제 기록 초기화: 푼 문제 없음') + '">문제 기록 초기화</button>' +
       '</div>';
   }
   html += '<div class="listhead">';
@@ -4266,10 +4323,13 @@ function askGemSubmit() {
 }
 /* ---------- PC: 과목 항목 '틀린문제 분석' 요청 대기열(ask:analysis) ----------
    값 형식(문자열 하나):
-   {"pending":[{"id":"a...","exam":"f","code":"SD.1","title":"1. 요구사항 확인","wrong_refs":["f:2026-1:5",...],"at":"2026-12-23T22:50:00+09:00"}],"handled":[]}
-   - pending: 그 항목의 모든 틀린 문제를 제미나이에 의뢰해 종합 분석 이미지(analysis/<exam>_<code>.png)를 만들어
+   {"pending":[{"id":"a...","exam":"f","code":"SD.1","title":"1. 요구사항 확인","wrong_refs":["f:2026-1:5",...],"at":"2026-12-23T22:50:00+09:00"}],"handled":[],
+    "delete_pending":[{"key":"anal:f:SD.1","file":"analysis/f_SD.1.webp","at":"2026-12-24T08:00:00+09:00"}],"deleted":[]}
+   - pending: 그 항목의 모든 틀린 문제를 제미나이에 의뢰해 종합 분석 이미지(analysis/<exam>_<code>.webp)를 만들어
      anal:<exam>:<code>로 붙여 달라는 요청. 같은 항목(exam:code)이 이미 pending이면 중복으로 쌓지 않는다.
    - handled: 피클이 처리한 요청(ask_web.py --web mark-anal-handled <id>). handled가 pending보다 새로우면(>=) handled가 이긴다.
+   - delete_pending: 문제 기록 초기화로 지운 항목의 틀린문제 종합 분석 이미지를 실제 파일에서도 지워 달라는 요청.
+     deleted에 같은 key가 delete_pending과 같거나 더 새로운 at으로 있으면(deleted가 이김) 처리 완료다.
    handled·합집합 규칙은 ask:gemini와 같다. */
 var ASK_ANALYSIS_KEY = 'ask:analysis';
 function askAnalNewId() {
@@ -4296,15 +4356,25 @@ function askAnalEntry(e) {
     at: (e.at == null) ? '' : String(e.at)
   };
 }
+function askAnalDelEntry(e) {
+  if (!e || typeof e !== 'object') return null;
+  var key = (e.key == null) ? '' : String(e.key);
+  if (!key) return null;
+  return { key: key, file: (e.file == null) ? '' : String(e.file), at: (e.at == null) ? '' : String(e.at) };
+}
 function askAnalParse(v) {
   var o = null;
   try { o = (typeof v === 'string') ? JSON.parse(v) : v; } catch (e) { o = null; }
   if (!o || typeof o !== 'object') o = {};
-  var out = { pending: [], handled: [] }, i, e;
+  var out = { pending: [], handled: [], delete_pending: [], deleted: [] }, i, e;
   var pa = Array.isArray(o.pending) ? o.pending : [];
   var ha = Array.isArray(o.handled) ? o.handled : [];
+  var da = Array.isArray(o.delete_pending) ? o.delete_pending : [];
+  var dd = Array.isArray(o.deleted) ? o.deleted : [];
   for (i = 0; i < pa.length; i++) { e = askAnalEntry(pa[i]); if (e) out.pending.push(e); }
   for (i = 0; i < ha.length; i++) { e = askAnalEntry(ha[i]); if (e) out.handled.push(e); }
+  for (i = 0; i < da.length; i++) { e = askAnalDelEntry(da[i]); if (e) out.delete_pending.push(e); }
+  for (i = 0; i < dd.length; i++) { e = askAnalDelEntry(dd[i]); if (e) out.deleted.push(e); }
   return out;
 }
 function askAnalCmp(a, b) {
@@ -4312,20 +4382,29 @@ function askAnalCmp(a, b) {
   if (ta !== tb) return ta < tb ? -1 : 1;
   return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
 }
+function askAnalDelCmp(a, b) {
+  var ta = syncStampMs(a.at), tb = syncStampMs(b.at);
+  if (ta !== tb) return ta < tb ? -1 : 1;
+  return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0);
+}
 function askAnalFormat(q) {
   function out(x) {
     return { id: x.id, exam: x.exam || '', code: x.code || '', title: x.title || '',
              wrong_refs: (x.wrong_refs || []).slice(), at: x.at || '' };
   }
-  var p = [], h = [], i;
-  for (i = 0; i < q.pending.length; i++) p.push(out(q.pending[i]));
-  for (i = 0; i < q.handled.length; i++) h.push(out(q.handled[i]));
-  return JSON.stringify({ pending: p, handled: h });
+  function dout(x) { return { key: x.key, file: x.file || '', at: x.at || '' }; }
+  var p = [], h = [], dp = [], dd = [], i;
+  var qp = q.pending || [], qh = q.handled || [], qdp = q.delete_pending || [], qdd = q.deleted || [];
+  for (i = 0; i < qp.length; i++) p.push(out(qp[i]));
+  for (i = 0; i < qh.length; i++) h.push(out(qh[i]));
+  for (i = 0; i < qdp.length; i++) dp.push(dout(qdp[i]));
+  for (i = 0; i < qdd.length; i++) dd.push(dout(qdd[i]));
+  return JSON.stringify({ pending: p, handled: h, delete_pending: dp, deleted: dd });
 }
 function askAnalUnion(a, b) {
   var x = (typeof a === 'string' || a == null) ? askAnalParse(a) : a;
   var y = (typeof b === 'string' || b == null) ? askAnalParse(b) : b;
-  var pend = {}, hand = {}, out = { pending: [], handled: [] }, i, e, cur, id, z;
+  var pend = {}, hand = {}, dpend = {}, ddone = {}, out = { pending: [], handled: [], delete_pending: [], deleted: [] }, i, e, cur, id, z;
   for (z = 0; z < 2; z++) {
     var q = z === 0 ? x : y;
     for (i = 0; i < q.pending.length; i++) {
@@ -4335,6 +4414,14 @@ function askAnalUnion(a, b) {
     for (i = 0; i < q.handled.length; i++) {
       e = q.handled[i]; cur = hand[e.id];
       if (!cur || askAnalCmp(e, cur) > 0) hand[e.id] = askAnalEntry(e);
+    }
+    for (i = 0; i < q.delete_pending.length; i++) {
+      e = q.delete_pending[i]; cur = dpend[e.key];
+      if (!cur || askAnalDelCmp(e, cur) > 0) dpend[e.key] = askAnalDelEntry(e);
+    }
+    for (i = 0; i < q.deleted.length; i++) {
+      e = q.deleted[i]; cur = ddone[e.key];
+      if (!cur || askAnalDelCmp(e, cur) > 0) ddone[e.key] = askAnalDelEntry(e);
     }
   }
   function handledWins(pe, he) {
@@ -4349,6 +4436,15 @@ function askAnalUnion(a, b) {
     out.handled.push(hand[id]);
   }
   out.pending.sort(askAnalCmp); out.handled.sort(askAnalCmp);
+  for (id in dpend) if (syncHas(dpend, id)) {
+    if (handledWins(dpend[id], ddone[id])) continue;
+    out.delete_pending.push(dpend[id]);
+  }
+  for (id in ddone) if (syncHas(ddone, id)) {
+    if (dpend[id] && !handledWins(dpend[id], ddone[id])) continue;
+    out.deleted.push(ddone[id]);
+  }
+  out.delete_pending.sort(askAnalDelCmp); out.deleted.sort(askAnalDelCmp);
   return askAnalFormat(out);
 }
 function askAnalLoad() {
@@ -4360,6 +4456,34 @@ function askAnalStore(q) {
   var str = askAnalFormat(q);
   try { LS.setItem(ASK_ANALYSIS_KEY, str); } catch (e) {}
   return str;
+}
+/* 문제 기록 초기화: 지운 항목의 틀린문제 분석 키를 ask:analysis.delete_pending에 중복 없이 등록한다(파일 삭제 요청). */
+function askAnalMarkDeleted(key, file, at) {
+  var q = askAnalLoad(), iso = at || askGemNowIso();
+  var ent = { key: key, file: file || '', at: iso };
+  var found = false, i;
+  for (i = 0; i < q.delete_pending.length; i++) if (q.delete_pending[i].key === key) { q.delete_pending[i] = ent; found = true; }
+  if (!found) q.delete_pending.push(ent);
+  q.delete_pending.sort(askAnalDelCmp);
+  askAnalStore(q);
+  try { stampSyncKey(ASK_ANALYSIS_KEY, syncNowIso()); } catch (e) {}
+  return ent;
+}
+/* 초기화한 항목의 아직 안 만든 분석 대기 요청(ask:analysis.pending)을 정리한다. exam이 ''이면 전부. 반환: 뺀 개수. */
+function askAnalDropPending(exam, code) {
+  var q = askAnalLoad(), keep = [], removed = 0, i;
+  for (i = 0; i < q.pending.length; i++) {
+    var pe = q.pending[i];
+    var hit = (!exam) || (pe.exam === exam && (!code || pe.code === code));
+    if (hit) { removed++; continue; }
+    keep.push(pe);
+  }
+  if (removed) {
+    q.pending = keep;
+    askAnalStore(q);
+    try { stampSyncKey(ASK_ANALYSIS_KEY, syncNowIso()); } catch (e) {}
+  }
+  return removed;
 }
 function askAnalHasPending(exam, code) {
   var q = askAnalLoad();
