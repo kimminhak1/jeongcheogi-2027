@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261223T085151";
+window.BUILD_ID = "20261223T190530";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -673,8 +673,8 @@ summary { font-weight: 700; cursor: pointer; }
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="chunks/index.js?v=20261223T085151"></script>
-<script src="progress.js?v=20261223T085151"></script>
+<script src="chunks/index.js?v=20261223T190530"></script>
+<script src="progress.js?v=20261223T190530"></script>
 <script>
 /* 나눠 불러오기(lazy): 처음에는 가벼운 목차(window.EXAM_INDEX)만 받고, 문제 본문은 선택한
    과목·회차·세트의 조각(chunks/*.json)을 그때그때 받으며, 그림(figs/*.png)은 문제 화면에 들어갈 때만 부른다. */
@@ -2332,7 +2332,7 @@ function viewHome() {
   var last = getLast();
   var html = '<div class="home">';
   html += '<h1 class="title">정보처리기사 2027 기출문제</h1>';
-  html += '<p class="lede">2023~2026년 기출 1,365문항을 2027년 출제기준으로 다시 묶었어요.</p>';
+  html += '<p class="lede">2020~2026년 기출 1,565문항을 2027년 출제기준으로 다시 묶었어요.</p>';
   if (last && ITEMS[last.ref]) {
     html += '<button type="button" class="resume" data-act="resume">' +
       '<span class="resume-k">이어서 보기</span>' +
@@ -2340,7 +2340,7 @@ function viewHome() {
   }
   html += '<div class="homecards">';
   html += examCard('f', '필기', '1,125문항', '4과목 · 20개 주요항목 · 12회차', sf);
-  html += examCard('s', '실기', '240문항', '12개 주요항목 · 12회차', ss);
+  html += examCard('s', '실기', '440문항', '12개 주요항목 · 22회차', ss);
   html += '</div>';
   var yrefs = YG_ALL.f.concat(YG_ALL.s);
   if (yrefs.length) {
@@ -2361,7 +2361,7 @@ function viewHome() {
   html += resetSectionHtml(); // 문제 기록 초기화
   html += '<div class="fineprint">' +
     '<p>• 필기: 2023년 1회 ~ 2026년 3회, 12회차 1,125문항 (2026년 3회는 복원된 25문항)</p>' +
-    '<p>• 실기: 2023년 1회 ~ 2026년 3회, 12회차 240문항</p>' +
+    '<p>• 실기: 2020년 1회 ~ 2026년 3회, 22회차 440문항</p>' +
     '<p>• 2027년 출제기준(2027.1.1~2029.12.31)의 과목·주요항목에 맞춰 문제 내용으로 다시 나눈 편집상 분류이며, Q-net이 문항별로 정한 분류는 아닙니다.</p>' +
     '<p>• 2027 기준 범위 외 11문항(현행 시스템 분석 6, 데이터 조작 프로시저 5)은 지우지 않고 ‘범위 외’ 표시와 옛 위치를 함께 달았습니다.</p>' +
     '<p>• 필기는 보기를 고르면 바로 채점되고, 실기는 답을 써서 제출하면 채점됩니다. 결과와 ‘다시 볼 문제’는 자동으로 저장됩니다.</p>' +
@@ -2441,7 +2441,7 @@ function viewTopics() {
     html += '<h2 class="subj"><span>실기 주요항목</span><span class="subj-c">12개 · ' + SD.total + '문항</span></h2><div class="rows">';
     for (i = 0; i < SD.topics.length; i++) html += topicRow('s', SD.topics[i]);
     html += '</div>';
-    html += '<p class="note below">‘3. 통합 구현’과 ‘6. 화면 설계’는 2023~2026년 실기 기출에 해당 문항이 없어 0문항입니다.</p>';
+    html += '<p class="note below">‘3. 통합 구현’(2문항)과 ‘6. 화면 설계’(5문항)는 2020~2022년 기출에만 있습니다.</p>';
   }
   return html;
 }
@@ -2464,7 +2464,7 @@ function viewSearch() {
   var html = '<form id="searchform" class="searchbar" action="#">' +
     '<input id="searchinput" class="searchinput" type="search" name="q" value="' + esc(S.query) + '" placeholder="문제에 나오는 낱말" autocomplete="off" enterkeyhint="search" aria-label="찾을 낱말">' +
     '<button type="submit" class="btn-key searchbtn">찾기</button></form>';
-  html += '<p class="note">' + (S.exam === 'f' ? '필기 1,125문항' : '실기 240문항') + '의 문제 글에서 낱말을 찾습니다. 여러 낱말을 띄어 쓰면 모두 들어간 문제를 찾아요.</p>';
+  html += '<p class="note">' + (S.exam === 'f' ? '필기 1,125문항' : '실기 440문항') + '의 문제 글에서 낱말을 찾습니다. 여러 낱말을 띄어 쓰면 모두 들어간 문제를 찾아요.</p>';
   if (S.searchMsg) html += '<p class="note strong">' + esc(S.searchMsg) + '</p>';
   if (S.searchResults) {
     var res = S.searchResults;

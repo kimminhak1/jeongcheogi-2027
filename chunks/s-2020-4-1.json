@@ -1,0 +1,1 @@
+{"id":"s-2020-4-1","kind":"s","round":"2020-4","topic":"1","items":[{"no":16,"topic":"1","content":"다음 UML 다이어그램의 종류를 쓰시오.\n\n[[FIG:silgi_2020_4_11]]","model":"패키지 다이어그램 또는 Package Diagram","expl":"패키지 모양(폴더 모양) 상자들 사이의 <<import>> 같은 의존 관계를 표현한 UML 다이어그램은 패키지 다이어그램(Package Diagram)이다."}]}

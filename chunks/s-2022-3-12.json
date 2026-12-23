@@ -1,0 +1,1 @@
+{"id":"s-2022-3-12","kind":"s","round":"2022-3","topic":"12","items":[{"no":4,"topic":"12","content":"다음 보기 중 형상 관리 도구에 해당하는 것을 3가지 골라 쓰시오.\n\n[보기]\nCVS, JVM, JUnit, SVN, GIT, RCS_GIT, AVL, Ada","model":"① CVS\n② SVN\n③ GIT","expl":"형상 관리 도구는 버전 관리를 하는 도구로 CVS, SVN, Git이 있다. JVM은 자바 가상 머신, JUnit은 테스트 프레임워크, AVL은 균형 이진 탐색 트리이다."}]}
