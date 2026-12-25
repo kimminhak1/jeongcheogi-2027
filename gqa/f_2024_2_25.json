@@ -1,0 +1,12 @@
+{
+  "ref": "f:2024-2:25",
+  "items": [
+    {
+      "id": "gmy31y9sptws33f",
+      "q": "ESB 가 무엇인지?\nMessage Bus가 왜 ESB 인지?",
+      "picked": "④",
+      "answer": "1. ESB란 무엇이고, 왜 Message Bus와 함께 불릴까?\n- ESB(Enterprise Service Bus, 기업 서비스 버스): 회사 안의 여러 애플리케이션과 서비스를 하나의 공통 통신 통로(버스)에 연결해 데이터 변환·라우팅·연계를 처리하는 통합 구조야.\n- Message Bus가 ESB로 불리는 이유: Message Bus(메시지 버스)는 앱 사이에 미들웨어(버스)를 두고 메시지를 주고받는 통신·연계 방식이고, 정보처리기사 기출·해설 맥락에서는 이 버스형 통합을 ESB(Enterprise Service Bus) 계열과 같은 축으로 묶어 설명하는 경우가 많아. (실무적으로는 Message Bus가 기반 전송 개념이고 ESB가 표준 변환·서비스 중개까지 확장된 개념이지만, 기출 문제에서는 ③번을 맞는 설명으로 두고 판별해.)\n\n2. 쉬운 일상 비유 (광역버스 환승 체계)\n- Point-to-Point(1:1): 집과 회사가 딱 한 곳뿐일 때 전용 택시를 1:1로 부르는 방식.\n- Hub&Spoke(중앙 집중): 모든 동네가 중앙 터미널 한 곳을 거쳐 짐을 주고받는 방식.\n- Message Bus / ESB(버스 통로): 건물마다 표준 버스 정류장(미들웨어)을 세워 두고 규격에 맞게 실어 나르는 방식.\n- Hybrid(혼합): 중앙 터미널(Hub&Spoke)과 버스 통로(Message Bus/ESB)를 함께 쓰는 방식.\n\n3. EAI 4유형 O/X 비교표\n- Point-to-Point | 앱 간 1:1 직접 연결 | O | 가장 기본적인 1:1 통합 방식\n- Hub&Spoke | 단일 허브(중앙 집중형) 경유 | O | 중앙 허브를 통해 데이터 송·수신\n- Message Bus (ESB) | 앱 사이 미들웨어(버스) 처리 | O | 미들웨어 버스를 통한 연계 설명으로 수용\n- Hybrid | Hub&Spoke + Message Bus(ESB) 혼합 | X (정답) | Point-to-Point + Hub&Spoke 혼합이라고 서술한 함정\n\n4. 왜 ④번이 정답(틀린 설명)일까?\n기출 기준 Hybrid는 Hub&Spoke와 Message Bus(ESB)의 혼합 방식인데, ④번은 이를 Point-to-Point와 Hub&Spoke의 혼합이라고 잘못 연결했기 때문에 틀린 보기야. (참고로 이 문제의 공식 정답은 ④번이고, ③번은 맞는 설명이야.)\n\n5. 용어·약어 뜻풀이\n- EAI (Enterprise Application Integration, 기업 애플리케이션 통합): 사내 시스템·DB·앱을 서로 연동해 데이터를 흐르게 하는 통합 기술.\n- ESB (Enterprise Service Bus, 기업 서비스 버스): 표준 버스형 미들웨어를 통해 서비스·앱을 연계하는 통합 아키텍처.\n- Middleware (미들웨어): 운영체제와 응용 프로그램 사이에서 통신·변환·연계를 중개하는 소프트웨어.\n- Hub (허브): 여러 연결이 모여 데이터를 중계하는 중앙 집중 지점.\n\n6. 1초 암기 공식\nHybrid = Hub&Spoke + ESB(Message Bus) (Point-to-Point가 끼면 X).",
+      "at": "2026-12-25T23:07:37+09:00"
+    }
+  ]
+}
