@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20270101T010534";
+window.BUILD_ID = "20270101T011124";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -1294,7 +1294,6 @@ var BUILTIN_GEMINI = {
   's:2026-3:5': 'gemini/s_2026_3_5.webp'
 };
 var BUILTIN_ANALYSIS = {
-  'anal:f:SD.2': 'analysis/f_SD.2.webp',
   'anal:f:SD.3': 'analysis/f_SD.3.webp',
   'anal:f:SD.4': 'analysis/f_SD.4.webp',
   'anal:f:SD.6': 'analysis/f_SD.6.webp',
@@ -1949,8 +1948,12 @@ function syncMergeMetaOnly(P) {
   var rv = (P && P.values && typeof P.values === 'object') ? P.values : {};
   var rs = (P && P.stamps && typeof P.stamps === 'object') ? P.stamps : {};
   var changed = 0, touched = [], k, v, cur;
+  var localStamps = {};
+  try { localStamps = readSyncMeta().stamps || {}; } catch (eS) {}
   for (k in rv) if (syncHas(rv, k)) {
     if (k.indexOf('exp:') !== 0 && k.indexOf('gexp:') !== 0 && k.indexOf('anal:') !== 0 && k.indexOf('gqa:') !== 0) continue;
+    /* 초기화로 지운 분석(anal:*='')이 옛 원격 값으로 되살아나지 않게, 로컬 stamp가 더 새로우면 건너뛴다 */
+    if (k.indexOf('anal:') === 0 && syncStampMs(localStamps[k]) > syncStampMs(rs[k])) continue;
     v = String(rv[k]);
     cur = null;
     try { cur = LS.getItem(k); } catch (e0) {}
@@ -2684,8 +2687,17 @@ function askTopicReset() {
   S.list = listForCtx(ctx);
   S.listMsgCtx = mixCtxKey(ctx);
   S.listMsgErr = false;
-  S.listMsg = r.cleared ? "초기화했어요 · PC/GitHub에 반영하려면 홈에서 'GitHub에 올리기'를 눌러 주세요." : '초기화할 문제 기록이 없어요.';
+  if (!r.cleared) { S.listMsg = '초기화할 문제 기록이 없어요.'; render(); return; }
+  S.listMsg = '초기화했어요 · 틀린문제 종합 분석 삭제까지 GitHub에 올리는 중이에요…';
   render();
+  if (typeof ghUpload !== 'function') {
+    S.listMsg = "초기화했어요 · PC/GitHub에 반영하려면 홈에서 'GitHub에 올리기'를 눌러 주세요."; render(); return;
+  }
+  ghUpload({ done: function (res) {
+    if (res && res.ok) { S.listMsg = '초기화했어요 · 분석 삭제 요청까지 GitHub에 올렸어요 · 루나가 30초 안에 파일까지 지워요.'; S.listMsgErr = false; }
+    else { S.listMsg = "초기화는 됐지만 GitHub 올리기에 실패했어요 · 홈에서 'GitHub에 올리기'를 눌러 주세요."; S.listMsgErr = true; }
+    render();
+  }});
 }
 
 /* ---------- 새 업데이트 알림 바(폰 미니앱·PC 공용) + 폰 미니앱 업데이트 확인 ----------
@@ -5233,6 +5245,9 @@ function askAnalSubmit() {
   }
   var entry = { id: askAnalNewId(), exam: aexam, code: code, title: info.title, wrong_refs: refs, at: askGemNowIso() };
   var q = askAnalLoad();
+  /* 재분석 요청이 옛 삭제 요청보다 우선: 같은 분석의 delete_pending을 취소해 새 분석이 지워지지 않게 한다 */
+  var delKey = 'anal:' + aexam + ':' + code;
+  q.delete_pending = (q.delete_pending || []).filter(function (d) { return d.key !== delKey; });
   q.pending.push(entry);
   askAnalStore(q);
   try { stampSyncKey(ASK_ANALYSIS_KEY, syncNowIso()); } catch (e) {}
@@ -6514,6 +6529,13 @@ function onClick(e) {
     S.resetAsk = false; render();
   } else if (act === 'resetconfirm') {
     S.resetAsk = false; S.resetMsg = doProblemReset(); render();
+    if (typeof ghUpload === 'function') {
+      ghUpload({ done: function (res) {
+        if (res && res.ok) S.resetMsg += ' · 분석 삭제 요청까지 GitHub에 올렸어요.';
+        else S.resetMsg += " · GitHub 올리기에 실패했어요. 홈에서 'GitHub에 올리기'를 눌러 주세요.";
+        render();
+      }});
+    }
     var rsec = document.getElementById('resetsec');
     if (rsec && rsec.scrollIntoView) { try { rsec.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
   }
