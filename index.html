@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20261231T093339";
+window.BUILD_ID = "20261231T095317";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -1110,8 +1110,8 @@ html[data-theme="liquid"] .autonextbar { backdrop-filter: blur(14px); -webkit-ba
 <div id="app"></div>
 <div id="askhold" hidden><a id="asklink" class="asklink" data-act="ask">피클에게 이 문제 설명 듣기</a></div>
 
-<script src="chunks/index.js?v=20261231T093339"></script>
-<script src="progress.js?v=20261231T093339"></script>
+<script src="chunks/index.js?v=20261231T095317"></script>
+<script src="progress.js?v=20261231T095317"></script>
 <script>
 /* 나눠 불러오기(lazy): 처음에는 가벼운 목차(window.EXAM_INDEX)만 받고, 문제 본문은 선택한
    과목·회차·세트의 조각(chunks/*.json)을 그때그때 받으며, 그림(figs/*.png)은 문제 화면에 들어갈 때만 부른다. */
@@ -3377,15 +3377,16 @@ function viewHome() {
   html += examCard('f', '필기', '1,125문항', '4과목 · 20개 주요항목 · 12회차', sf);
   html += examCard('s', '실기', '440문항', '12개 주요항목 · 22회차', ss);
   html += '</div>';
-  var yrefs = YG_ALL.f.concat(YG_ALL.s);
+  /* 2027 예상문제 화면에는 🎯 2027 대책 집중 풀이(필기·실기)만 있으므로, 홈 카드도 집중 풀이 기준으로 보여 준다 */
+  var yfRefs = focusRefs('f'), ysRefs = focusRefs('s');
+  var yrefs = yfRefs.concat(ysRefs);
   if (yrefs.length) {
-    var yf = statsRefs(YG_ALL.f), ys = statsRefs(YG_ALL.s);
     var ysAll = statsRefs(yrefs);
     var ypct = Math.round(100 * ysAll.solved / yrefs.length);
     var yprog = ysAll.solved ? ('푼 문제 ' + ysAll.solved + ' · 맞힌 문제 ' + ysAll.correct) : '아직 푼 문제가 없어요';
     html += '<button type="button" class="examcard ygcard" data-act="yegam">' +
-      '<span class="ec-top"><span class="ec-name">2027 예상문제</span><span class="ec-count">' + yrefs.length + '문항</span></span>' +
-      '<span class="ec-sub">2027 개편 정보처리기사 필기 ' + yf.total + '문항 · 2027 개편 정보처리기사 실기 ' + ys.total + '문항 · 🎯 2027 대책 집중 풀이 포함</span>' +
+      '<span class="ec-top"><span class="ec-name">🎯 2027 대책 집중 풀이</span><span class="ec-count">' + yrefs.length + '문항</span></span>' +
+      '<span class="ec-sub">🎯 2027 대책 필기 ' + yfRefs.length + '문항 · 🎯 2027 대책 실기 ' + ysRefs.length + '문항 · 중복·반복 문제 자동 제외</span>' +
       '<span class="bar"><span class="bar-fill" style="width:' + ypct + '%"></span></span>' +
       '<span class="ec-prog">' + yprog + '</span>' +
       '</button>';
@@ -3417,37 +3418,10 @@ function viewMenu() {
   return html;
 }
 function viewYegam() {
+  /* 2026-12-31: 이 화면에는 🎯 2027 대책 집중 풀이(필기·실기)만 둔다.
+     아래의 2027년 예상문제 회차별 세트 목록은 화면에서 뺐지만, 데이터·기록(ef:/es:)과 세트 목록 코드는 그대로 남아 있다. */
   var html = topbar('홈', '2027 예상문제', '');
   html += focusSectionHtml();
-  var all = YG_ALL.f.concat(YG_ALL.s);
-  var stAll = statsRefs(all);
-  html += '<div class="listhead">' +
-    '<h1 class="list-title">2027년 예상문제</h1>' +
-    '<p class="list-sub">2027 개편 정보처리기사 필기 ' + YG_ALL.f.length + '문항 · 2027 개편 정보처리기사 실기 ' + YG_ALL.s.length + '문항</p>' +
-    '<p class="list-prog">' + (stAll.solved ? ('푼 문제 ' + stAll.solved + ' · 맞힌 문제 ' + stAll.correct) : '아직 푼 문제가 없어요') + '</p>' +
-    '</div>';
-  var exams = ['f', 's'];
-  for (var e = 0; e < exams.length; e++) {
-    var ex = exams[e];
-    var groupName = (YG && YG.groups && YG.groups[ex]) || (ex === 'f' ? '2027 개편 정보처리기사 필기' : '2027 개편 정보처리기사 실기');
-    var sets = [];
-    for (var i = 0; i < YG_SETS.length; i++) if (YG_SETS[i].exam === ex) sets.push(YG_SETS[i]);
-    if (!sets.length) continue;
-    var refsAll = YG_ALL[ex] || [];
-    html += '<h2 class="subj"><span>' + esc(groupName) + '</span><span class="subj-c">' + sets.length + '회 · ' + refsAll.length + '문항</span></h2><div class="rows">';
-    for (var k = 0; k < sets.length; k++) {
-      var set = sets[k];
-      var refs = YG_LIST[set.id] || [];
-      var st = statsRefs(refs);
-      var sub = set.label + ' · ' + refs.length + '문항' + (st.solved ? ' · 푼 ' + st.solved + ' · 맞힘 ' + st.correct : '');
-      html += '<button type="button" class="row row-topic" data-act="ygset" data-set="' + esc(set.id) + '">' +
-        '<span class="row-l"><span class="row-title">' + esc(set.round) + '</span>' +
-        '<span class="row-sub">' + esc(sub) + '</span></span>' +
-        topicGaugeHtml(st) + '</button>';
-    }
-    html += '</div>';
-  }
-  html += '<p class="note below">예상문제는 2027년 개편 출제기준에 맞춰 새로 지은 문제입니다. 기출문제와 따로 채점·저장되고, 해설과 ‘피클에게 이 문제 설명 듣기’도 그대로 쓸 수 있어요.</p>';
   return html;
 }
 function topicsFilterHtml() {
