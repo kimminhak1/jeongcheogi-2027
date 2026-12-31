@@ -853,6 +853,7 @@ body.has-updbar .topbar { top: var(--updbar-h, 44px); }
 .qprev { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .98rem; font-weight: 600; line-height: 1.45; }
 .qflags { flex: none; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; padding-top: 2px; }
 .empty { padding: 36px 8px; text-align: center; color: var(--quiet); font-size: .95rem; line-height: 1.6; }
+.morebtn { display: block; width: 100%; min-height: 52px; margin-top: 12px; padding: 12px 16px; border: 0; border-radius: 16px; background: var(--card); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
 .listmeta { margin: 14px 2px 8px; font-size: .9rem; font-weight: 700; color: var(--quiet); }
 .note { margin: 10px 2px 0; font-size: .82rem; color: var(--quiet); line-height: 1.5; }
 .note.strong { font-weight: 700; color: var(--text); }
@@ -1344,12 +1345,13 @@ var NOTES = {}; // 요약노트 발췌 이미지(note:<ref>) — 이 폰 미니�
 var MIXES = {};
 var SEARCH_CACHE = {};
 var SEARCH_LIMIT = 300;
+var LIST_PAGE = 30; /* 목록·검색 결과는 정렬/필터/Random 적용 후 30개씩만 그린다(더 보기) */
 var CHUNK_STATE = {};    // 조각 id → 1(불러옴)
 var CHUNK_PROMISE = {};  // 조각 id → 받는 중인 Promise
 var S = {
   screen: 'home', exam: null, mode: 'topic', ctx: null, list: [], idx: 0,
   revealed: false, picked: null, font: 'm', fontFace: 'pretendard', theme: 'default', query: '', searchMsg: '',
-  searchResults: null, searchTruncated: false, menuScroll: 0, listScroll: 0,
+  searchResults: null, searchTruncated: false, menuScroll: 0, listScroll: 0, listShow: 30, searchShow: 30,
   drafts: {}, ghMsg: '', ghErr: false, ghBusy: false, resetAsk: false, resetMsg: '',
   loading: '', loadErr: '', loadToken: 0,
   askGemOpen: false, askGemOpenRef: '', askGemText: '', askGemMsg: '', askGemErr: false, askGemMsgRef: '',
@@ -1682,9 +1684,16 @@ function loadOneChunk(id) {
   return p;
 }
 function loadChunkFiles(ids) {
-  var tasks = [];
-  for (var i = 0; i < ids.length; i++) tasks.push(loadOneChunk(ids[i]));
-  return Promise.all(tasks);
+  /* 동시 fetch 제한: 검색처럼 조각이 많을 때 한꺼번에 몰아 받지 않는다 */
+  var MAX = 6, idx = 0, failed = null;
+  function worker() {
+    if (failed || idx >= ids.length) return Promise.resolve();
+    var id = ids[idx++];
+    return loadOneChunk(id).then(worker, function (err) { failed = err; throw err; });
+  }
+  var workers = [];
+  for (var i = 0; i < Math.min(MAX, ids.length); i++) workers.push(worker());
+  return Promise.all(workers);
 }
 function chunkIdsForRefs(refs) {
   var ids = [], seen = {}, i;
@@ -2293,7 +2302,7 @@ function noticeOpenRef(ref, kind) {
   S.gqaFocus = (kind === 'gqa') ? ref : '';
   S.loadToken = (S.loadToken || 0) + 1;
   var token = S.loadToken;
-  var need = missingChunks(chunkIdsForCtx(ctx));
+  var ord0 = orderBySolved(S.list, isRoundCtx(ctx)); var firstRefs = []; for (var fi = 0; fi < Math.min(LIST_PAGE, ord0.idx.length); fi++) firstRefs.push(S.list[ord0.idx[fi]]); var need = missingChunks(chunkIdsForRefs(firstRefs)); /* 첫 30개 조각만 먼저 받는다 */
   if (!need.length) { openQuestion(idx); return true; }
   S.screen = 'q';
   loadScreen('문제를 불러오는 중…');
@@ -3063,6 +3072,7 @@ function randomList() {
   }
   setMixSeed(S.ctx, seed);
   S.list = shuffled;
+  S.listShow = LIST_PAGE;
   if (S.screen === 'list') { render(); window.scrollTo(0, 0); }
 }
 /* 원격 동기화로 mix: 값이 바뀌었을 때 보고 있는 목록·문제 순서를 다시 맞춘다 */
@@ -3521,9 +3531,11 @@ function viewSearch() {
     if (!res.length) {
       html += '<p class="empty">찾는 낱말이 들어간 문제가 없어요.<br>다른 낱말로 찾아보세요.</p>';
     } else {
+      var showN = Math.min(S.searchShow || LIST_PAGE, res.length);
       html += '<p class="listmeta">' + res.length + '문항을 찾았어요' + (S.searchTruncated ? ' (앞의 ' + SEARCH_LIMIT + '문항만 보여요)' : '') + '</p><div class="rows">';
-      for (var i = 0; i < res.length; i++) html += qRow(res[i], i);
+      for (var i = 0; i < showN; i++) html += qRow(res[i], i);
       html += '</div>';
+      if (showN < res.length) html += '<button type="button" class="morebtn" data-act="moresearch">더 보기 (' + showN + ' / ' + res.length + ')</button>';
     }
   }
   return html;
@@ -3549,12 +3561,12 @@ function analCardHtml(analPath) {
   var au = esc(assetUrl(analPath));
   return '<details class="analcard" id="analcard" aria-label="틀린문제 종합 분석">' +
     '<summary class="analsum">' +
-    '<img class="analthumb" src="' + au + '" alt="" loading="lazy" decoding="async">' +
+    '<img class="analthumb" data-src="' + au + '" alt="" loading="lazy" decoding="async">' +
     '<span class="analtitle">📊 틀린문제 종합 분석</span>' +
     '<span class="analopen-t">크게 보기</span><span class="analclose-t">접기</span>' +
     '</summary>' +
     '<div class="analbody"><figure class="fig explainfig analfig" data-w="1080">' +
-    '<div class="figscroll"><img class="explain-img anal-img" src="' + au + '" alt="틀린문제 종합 분석 이미지" data-act="figzoom" loading="lazy" decoding="async"></div>' +
+    '<div class="figscroll"><img class="explain-img anal-img" data-src="' + au + '" alt="틀린문제 종합 분석 이미지" data-act="figzoom" loading="lazy" decoding="async"></div>' +
     '<span class="fighint">이미지를 옆으로 밀거나 눌러 더 크게 볼 수 있어요.</span>' +
     '<button type="button" class="figbtn" data-act="figzoom" data-label="분석 이미지 크게 보기">분석 이미지 크게 보기</button>' +
     '</figure></div>' +
@@ -3614,34 +3626,31 @@ function viewList() {
        '안 푼 문제' 묶음만 섞인 순서(S.list)를 따르며, 틀린·맞힌 묶음은 최근에 채점한 순서(최신 먼저) 그대로다. */
     var order = orderBySolved(refs, isRoundCtx(ctx));
     var done = order.wrong + order.ok;
+    var showCap = Math.min(S.listShow || LIST_PAGE, refs.length); /* 정렬/필터/Random 후 표시 개수만큼만 그린다 */
+    var shown = 0;
     if (mixSeed) {
       html += '<div class="mixbar" role="status">' +
         '<span class="mixnote">무작위 순서' + (order.todo > 0 ? ' · 안 푼 문제 ' + order.todo : '') + '</span></div>';
     }
-    if (order.todo > 0) {
-      if (done > 0) html += '<p class="listmeta">안 푼 문제 ' + order.todo + '</p>';
+    var buckets = [
+      { n: order.todo, from: 0, label: '안 푼 문제 ' },
+      { n: order.wrong, from: order.todo, label: '틀린 문제 ' },
+      { n: order.ok, from: order.todo + order.wrong, label: '맞힌 문제 ' }
+    ];
+    for (var bi = 0; bi < buckets.length; bi++) {
+      var bk = buckets[bi];
+      if (!bk.n || shown >= showCap) continue;
+      var take = Math.min(bk.n, showCap - shown);
+      if (done > 0 || bi > 0) html += '<p class="listmeta">' + bk.label + bk.n + '</p>';
       html += '<div class="rows">';
-      for (var k = 0; k < order.todo; k++) {
-        html += qRow(refs[order.idx[k]], order.idx[k], ctx);
+      for (var kk = 0; kk < take; kk++) {
+        var pos = bk.from + kk;
+        html += qRow(refs[order.idx[pos]], order.idx[pos], ctx);
       }
       html += '</div>';
+      shown += take;
     }
-    if (order.wrong > 0) {
-      html += '<p class="listmeta">틀린 문제 ' + order.wrong + '</p>';
-      html += '<div class="rows">';
-      for (var k2 = order.todo; k2 < order.todo + order.wrong; k2++) {
-        html += qRow(refs[order.idx[k2]], order.idx[k2], ctx);
-      }
-      html += '</div>';
-    }
-    if (order.ok > 0) {
-      html += '<p class="listmeta">맞힌 문제 ' + order.ok + '</p>';
-      html += '<div class="rows">';
-      for (var k3 = order.todo + order.wrong; k3 < order.idx.length; k3++) {
-        html += qRow(refs[order.idx[k3]], order.idx[k3], ctx);
-      }
-      html += '</div>';
-    }
+    if (showCap < refs.length) html += '<button type="button" class="morebtn" data-act="morelist">더 보기 (' + showCap + ' / ' + refs.length + ')</button>';
   }
   return html;
 }
@@ -4433,6 +4442,7 @@ function render() {
   document.documentElement.setAttribute('data-theme', S.theme);
   loadFontFaceCss(S.fontFace);
   app.className = (S.screen === 'q' && !S.loading) ? 'has-bottom-nav' : '';
+  if (S.screen === 'list') observeLazyImgs();
   try {
     if (S.screen === 'q' && !S.loading && !S.loadErr && S.list && S.list[S.idx]) gqaEnsure(S.list[S.idx]);
   } catch (eG) {}
@@ -4451,6 +4461,7 @@ function getLast() {
 function openList(ctx) {
   autoNextClear();
   S.ctx = ctx;
+  S.listShow = LIST_PAGE;
   if (S.listMsgCtx && S.listMsgCtx !== mixCtxKey(ctx)) { S.listMsg = ''; S.listMsgErr = false; S.listMsgCtx = ''; }
   S.list = listForCtx(ctx);
   S.screen = 'list';
@@ -6217,6 +6228,25 @@ function applyReveal(doScroll) {
     try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
   }
 }
+var LAZY_IO = null;
+function observeLazyImgs() {
+  if (typeof document === 'undefined' || !document.querySelectorAll) return;
+  var els = document.querySelectorAll('img[data-src]:not([src])');
+  if (!els.length) return;
+  if (typeof IntersectionObserver !== 'function') { loadLazyImgs(); return; }
+  if (!LAZY_IO) {
+    LAZY_IO = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting) {
+          var im = entries[i].target;
+          if (!im.getAttribute('src')) im.setAttribute('src', im.getAttribute('data-src'));
+          LAZY_IO.unobserve(im);
+        }
+      }
+    }, { rootMargin: '200px' });
+  }
+  for (var j = 0; j < els.length; j++) LAZY_IO.observe(els[j]);
+}
 function loadLazyImgs() {
   /* <img data-src="...">는 보여 줄 때만 src를 붙여 불러온다(목록·다른 문제 화면에서는 내려받지 않음).
      한 번 붙인 src는 그대로 두어 다시 숨길 때도 다시 받지 않는다. */
@@ -6323,7 +6353,7 @@ function doSearch() {
 }
 function doSearchRun(q) {
   var res = searchExam(S.exam, q);
-  S.searchResults = res.refs; S.searchTruncated = res.truncated;
+  S.searchResults = res.refs; S.searchTruncated = res.truncated; S.searchShow = LIST_PAGE;
   S.searchMsg = '';
   render(); window.scrollTo(0, 0);
 }
@@ -6341,6 +6371,7 @@ function refreshFilterCtx() {
   if (S.screen === 'list' && S.ctx && S.ctx.mode !== 'search') {
     autoNextClear();
     S.list = listForCtx(S.ctx);
+    S.listShow = LIST_PAGE;
     if (S.idx >= S.list.length) S.idx = 0;
     render();
     window.scrollTo(0, 0);
@@ -6392,6 +6423,17 @@ function onClick(e) {
   } else if (act === 'openq') {
     S.listScroll = window.scrollY || 0;
     openQuestion(parseInt(el.getAttribute('data-idx'), 10));
+  } else if (act === 'morelist') {
+    var y1 = window.scrollY || 0;
+    var ord1 = orderBySolved(S.list, isRoundCtx(S.ctx)); var nextRefs = []; for (var ni = (S.listShow || LIST_PAGE); ni < Math.min((S.listShow || LIST_PAGE) + LIST_PAGE, ord1.idx.length); ni++) nextRefs.push(S.list[ord1.idx[ni]]);
+    S.listShow = (S.listShow || LIST_PAGE) + LIST_PAGE;
+    var need1 = missingChunks(chunkIdsForRefs(nextRefs));
+    if (!need1.length) { render(); window.scrollTo(0, y1); }
+    else loadChunkFiles(need1).then(function () { render(); window.scrollTo(0, y1); }, function () { render(); window.scrollTo(0, y1); });
+  } else if (act === 'moresearch') {
+    var y2 = window.scrollY || 0;
+    S.searchShow = (S.searchShow || LIST_PAGE) + LIST_PAGE;
+    render(); window.scrollTo(0, y2);
   } else if (act === 'random') {
     randomList();
   } else if (act === 'analask') {
