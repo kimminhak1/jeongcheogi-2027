@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20270101T003334";
+window.BUILD_ID = "20270101T005229";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -5198,6 +5198,24 @@ function askAnalWrongRefs(ctx) {
   for (var i = 0; i < refs.length; i++) if (gradeOf(refs[i], ctx) === 'x') out.push(refs[i]);
   return out;
 }
+function askAnalAutoUpload(n) {
+  S.listMsg = '분석 요청을 GitHub에 올리는 중이에요 (틀린 ' + n + '문항)…';
+  S.listMsgErr = false; render();
+  if (typeof ghUpload !== 'function') {
+    S.listMsg = '분석 요청을 저장했어요 · 홈에서 GitHub에 올리기를 눌러 주세요.'; render(); return;
+  }
+  ghUpload({ quiet: true, done: function (res) {
+    if (res && res.ok) {
+      S.listMsg = '분석 요청을 GitHub에 올렸어요 (틀린 ' + n + '문항) · 루나가 30초 안에 감지해 분석해요.';
+      S.listMsgErr = false;
+    } else {
+      var why = (res && (res.partial || res.reason)) ? (res.partial || res.reason) : '';
+      S.listMsg = '분석 요청은 저장됐지만 GitHub 올리기에 실패했어요' + (why ? ' (' + why + ')' : '') + ' · 홈에서 GitHub에 올리기를 눌러 주세요.';
+      S.listMsgErr = true;
+    }
+    render();
+  }});
+}
 function askAnalSubmit() {
   if (!S.ctx || (S.ctx.mode !== 'topic' && S.ctx.mode !== 'round' && S.ctx.mode !== 'yg')) return '';
   var ctx = S.ctx, info = listInfo(ctx), ck = mixCtxKey(ctx);
@@ -5208,16 +5226,14 @@ function askAnalSubmit() {
   var refs = askAnalWrongRefs(ctx);
   if (!refs.length) { S.listMsg = '틀린 문제가 없어요.'; S.listMsgErr = true; render(); return S.listMsg; }
   if (askAnalHasPending(aexam, code)) {
-    S.listMsg = "이미 분석 대기 중이에요 · 홈에서 'GitHub에 올리기'를 눌러 주세요.";
-    render(); return S.listMsg;
+    askAnalAutoUpload(refs.length); return S.listMsg;
   }
   var entry = { id: askAnalNewId(), exam: aexam, code: code, title: info.title, wrong_refs: refs, at: askGemNowIso() };
   var q = askAnalLoad();
   q.pending.push(entry);
   askAnalStore(q);
   try { stampSyncKey(ASK_ANALYSIS_KEY, syncNowIso()); } catch (e) {}
-  S.listMsg = '분석 요청을 저장했어요 (틀린 ' + refs.length + "문항) · 홈에서 'GitHub에 올리기'를 눌러 주세요.";
-  render();
+  askAnalAutoUpload(refs.length);
   return S.listMsg;
 }
 /* ---------- PC 웹: GitHub 연결·올리기 ---------- */
