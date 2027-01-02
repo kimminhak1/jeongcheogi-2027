@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>정보처리기사 2027 기출문제</title>
 <script>
-window.BUILD_ID = "20270102T201610";
+window.BUILD_ID = "20270102T203053";
 (function () {
   /* PC 빌드 전용: version.json과 progress.js를 캐시 없이 받아 원격이 바뀌면 반영한다.
      - (A) version.json의 build가 지금 페이지와 다르면 새 빌드:
@@ -1375,7 +1375,7 @@ var S = {
   loading: '', loadErr: '', loadToken: 0,
   askGemOpen: false, askGemOpenRef: '', askGemText: '', askGemMsg: '', askGemErr: false, askGemMsgRef: '',
   listMsg: '', listMsgErr: false, listMsgCtx: '', gqaFocus: '',
-  keyOnly: false, hideDup: false
+  dupDeleted: false
 };
 
 /* ---------- 글꼴 3종: CSS는 지금 고른 글꼴 것만 필요할 때 한 번 받는다(안 쓰는 글꼴은 내려받지 않음) ----------
@@ -1579,6 +1579,25 @@ function tierOf(it) {
   return 3;
 }
 function isDup(it) { return !!(it && it.dup); }
+function dupTotalCount() { var n = 0; for (var r in ITEMS) if (isDup(ITEMS[r])) n++; return n; }
+function withoutDups(refs) { return (refs || []).filter(function (r) { return !isDup(ITEMS[r]); }); }
+/* 중복 제외를 누르면 중복 문제를 숨기는 게 아니라 모든 목록에서 삭제한다.
+   삭제 상태(dup:deleted)는 localStorage에 남아 새로고침·동기화 뒤에도 유지된다. */
+function applyDupDeletion() {
+  if (!S.dupDeleted) return;
+  ALL_LIST.f = withoutDups(ALL_LIST.f); ALL_LIST.s = withoutDups(ALL_LIST.s);
+  YG_ALL.f = withoutDups(YG_ALL.f); YG_ALL.s = withoutDups(YG_ALL.s);
+  var ex, k, i;
+  for (ex in TOPIC_LIST) for (k in TOPIC_LIST[ex]) TOPIC_LIST[ex][k] = withoutDups(TOPIC_LIST[ex][k]);
+  for (ex in ROUND_LIST) for (k in ROUND_LIST[ex]) ROUND_LIST[ex][k] = withoutDups(ROUND_LIST[ex][k]);
+  for (k in YG_LIST) YG_LIST[k] = withoutDups(YG_LIST[k]);
+  for (i = 0; i < YG_SETS.length; i++) {
+    if (YG_SETS[i].questions) YG_SETS[i].questions = YG_SETS[i].questions.filter(function (q) { return !isDup(q); });
+    if (YG_SETS[i].count) YG_SETS[i].count = (YG_LIST[YG_SETS[i].id] || []).length;
+  }
+  if (S.searchResults) S.searchResults = withoutDups(S.searchResults);
+  if (S.list) S.list = withoutDups(S.list);
+}
 function tierLabel(it) {
   var t = tierOf(it);
   if (t === 0) return '필기 제외 · 실기 유지';
@@ -1762,14 +1781,16 @@ function loadShownListChunks(done) {
 }
 
 function loadStorage() {
-  GRADES = {}; PICKS = {}; BOOKS = {}; R_GRADES = {}; R_PICKS = {}; R_BOOKS = {}; EXPLAINS = {}; GEMINIS = {}; NOTES = {}; ANALYSIS = {}; GQAS = {}; GQADEL = {}; MIXES = {}; S.font = 'm'; S.fontFace = 'pretendard'; S.theme = 'default';
+  GRADES = {}; PICKS = {}; BOOKS = {}; R_GRADES = {}; R_PICKS = {}; R_BOOKS = {}; EXPLAINS = {}; GEMINIS = {}; NOTES = {}; ANALYSIS = {}; GQAS = {}; GQADEL = {}; MIXES = {}; S.dupDeleted = false; S.font = 'm'; S.fontFace = 'pretendard'; S.theme = 'default';
   try {
     var n = LS.length;
     for (var i = 0; i < n; i++) {
       var k = LS.key(i);
       if (!k) continue;
       var v = LS.getItem(k);
-      if (k === 'pref:font') {
+      if (k === 'dup:deleted') {
+        if (v === '1') S.dupDeleted = true;
+      } else if (k === 'pref:font') {
         if (v === 's' || v === 'm' || v === 'l') S.font = v;
       } else if (k === 'pref:fontface') {
         if (v === 'pretendard' || v === 'noto' || v === 'nanumneo') S.fontFace = v;
@@ -1831,6 +1852,7 @@ function loadStorage() {
       if (Object.prototype.hasOwnProperty.call(BUILTIN_GQA, gqk) && ITEMS[gqk] && !GQAS[gqk]) GQAS[gqk] = BUILTIN_GQA[gqk];
     }
   }
+  applyDupDeletion();
 }
 
 /* ---------- GitHub 동기화(폰·PC 공용) ---------- */
@@ -2949,7 +2971,6 @@ function buildList(ctx) {
   if (!ctx) return [];
   if (ctx.mode === 'focus') {
     var fout = focusRefs(ctx.exam);
-    if (S.keyOnly) fout = fout.filter(function (r) { return tierOf(ITEMS[r]) === 1; });
     /* 🔥 1순위를 먼저, 그다음 ✅ 2순위 (같은 순위 안에서는 원래 순서 유지) */
     return fout.sort(function (a, b) { return tierOf(ITEMS[a]) - tierOf(ITEMS[b]); });
   }
@@ -2965,9 +2986,7 @@ function buildList(ctx) {
   }
   else if (ctx.mode === 'search') refs = searchExam(ctx.exam, ctx.q || '').refs.slice();
   else return [];
-  /* 목록 필터: 🔥 1순위 핵심만(S.keyOnly) · 중복 문제 제외(S.hideDup) */
-  if (S.keyOnly) refs = refs.filter(function (r) { return tierOf(ITEMS[r]) === 1; });
-  if (S.hideDup) refs = refs.filter(function (r) { return !isDup(ITEMS[r]); });
+  /* 중복 삭제 후에는 중복 문제가 목록 자체에서 빠져 있다(applyDupDeletion) */
   return refs;
 }
 function listInfo(ctx) {
@@ -3270,7 +3289,7 @@ function topicRow(exam, t) {
   var st = statsRefs(refs);
   var oos = !!t.oos;
   var disabled = t.count === 0;
-  var sub = t.count + '문항';
+  var sub = (S.dupDeleted ? refs.length : t.count) + '문항';
   if (disabled) sub += ' · 기출 없음';
   else if (st.solved) sub += ' · 푼 ' + st.solved + ' · 맞힘 ' + st.correct;
   return '<button type="button" class="row row-topic' + (disabled ? ' off' : '') + '"' +
@@ -3460,8 +3479,8 @@ function viewHome() {
       '<span class="resume-t">' + esc(resumeLabel(last)) + '</span></button>';
   }
   html += '<div class="homecards">';
-  html += examCard('f', '필기', '1,125문항', '4과목 · 20개 주요항목 · 12회차', sf);
-  html += examCard('s', '실기', '440문항', '12개 주요항목 · 22회차', ss);
+  html += examCard('f', '필기', (S.dupDeleted ? ALL_LIST.f.length + '문항' : '1,125문항'), '4과목 · 20개 주요항목 · 12회차', sf);
+  html += examCard('s', '실기', (S.dupDeleted ? ALL_LIST.s.length + '문항' : '440문항'), '12개 주요항목 · 22회차', ss);
   html += '</div>';
   /* 2027 예상문제 화면에는 🎯 2027 대책 집중 풀이(필기·실기)만 있으므로, 홈 카드도 집중 풀이 기준으로 보여 준다 */
   var yfRefs = focusRefs('f'), ysRefs = focusRefs('s');
@@ -3510,14 +3529,12 @@ function viewYegam() {
   html += focusSectionHtml();
   return html;
 }
+function dupChipHtml() {
+  if (S.dupDeleted) return '<button type="button" class="chip on" disabled aria-pressed="true">중복 삭제됨</button>';
+  return '<button type="button" class="chip" data-act="hidedup" aria-pressed="false">중복 제외</button>';
+}
 function topicsFilterHtml() {
-  /* 목록 필터 칩: 전체 / 🔥 1순위 핵심만 / 중복 제외 토글 */
-  var h = '<div class="chips" role="group" aria-label="목록 필터">';
-  h += '<button type="button" class="chip' + (!S.keyOnly ? ' on' : '') + '" data-act="keyonly" data-v="0" aria-pressed="' + (!S.keyOnly ? 'true' : 'false') + '">전체</button>';
-  h += '<button type="button" class="chip' + (S.keyOnly ? ' on' : '') + '" data-act="keyonly" data-v="1" aria-pressed="' + (S.keyOnly ? 'true' : 'false') + '">🔥 1순위 핵심만</button>';
-  h += '<button type="button" class="chip' + (S.hideDup ? ' on' : '') + '" data-act="hidedup" aria-pressed="' + (S.hideDup ? 'true' : 'false') + '">중복 제외</button>';
-  h += '</div>';
-  return h;
+  return '<div class="chips" role="group" aria-label="목록 필터">' + dupChipHtml() + '</div>';
 }
 function viewTopics() {
   var exam = S.exam, html = '', i, k;
@@ -3535,7 +3552,6 @@ function viewTopics() {
       var shown = [];
       for (k = 0; k < sub.topics.length; k++) {
         var tp = sub.topics[k];
-        if (S.keyOnly && tierOf({ exam: 'f', topic: tp.code }) !== 1) continue;
         shown.push(tp);
       }
       if (!shown.length) continue;
@@ -3543,18 +3559,16 @@ function viewTopics() {
       for (k = 0; k < shown.length; k++) refs = refs.concat(TOPIC_LIST.f[shown[k].code] || []);
       var st = statsRefs(refs);
       var subCount = 0;
-      for (k = 0; k < shown.length; k++) subCount += shown[k].count || 0;
+      for (k = 0; k < shown.length; k++) subCount += S.dupDeleted ? (TOPIC_LIST.f[shown[k].code] || []).length : (shown[k].count || 0);
       html += '<h2 class="subj"><span>' + sub.num + '과목 · ' + esc(sub.name) + '</span><span class="subj-c">' +
         subCount + '문항' + (st.solved ? ' · 푼 ' + st.solved : '') + '</span></h2><div class="rows">';
       for (k = 0; k < shown.length; k++) html += topicRow('f', shown[k]);
       html += '</div>';
     }
-    if (!S.keyOnly) html += '<p class="note below">‘범위 외’ 표시가 붙은 2개 항목(11문항)은 2027 출제기준에서 빠진 내용입니다. 지우지 않고 옛 위치와 함께 두었으니 2027년 시험에 필요할지는 직접 판단하시면 됩니다.</p>';
-    else html += '<p class="note below">🔥 1순위 핵심만 보는 중입니다. <b>전체</b>를 누르면 2순위 빈출 핵심(지엽 포함)도 모두 보입니다.</p>';
+    html += '<p class="note below">‘범위 외’ 표시가 붙은 2개 항목(11문항)은 2027 출제기준에서 빠진 내용입니다. 지우지 않고 옛 위치와 함께 두었으니 2027년 시험에 필요할지는 직접 판단하시면 됩니다.</p>';
   } else {
     html += '<h2 class="subj"><span>실기 주요항목</span><span class="subj-c">12개 · ' + SD.total + '문항</span></h2><div class="rows">';
     for (i = 0; i < SD.topics.length; i++) {
-      if (S.keyOnly && tierOf({ exam: 's', topic: String(SD.topics[i].code) }) !== 1) continue;
       html += topicRow('s', SD.topics[i]);
     }
     html += '</div>';
@@ -3590,7 +3604,7 @@ function viewSearch() {
   var html = '<form id="searchform" class="searchbar" action="#">' +
     '<input id="searchinput" class="searchinput" type="search" name="q" value="' + esc(S.query) + '" placeholder="문제에 나오는 낱말" autocomplete="off" enterkeyhint="search" aria-label="찾을 낱말">' +
     '<button type="submit" class="btn-key searchbtn">찾기</button></form>';
-  html += '<p class="note">' + (S.exam === 'f' ? '필기 1,125문항' : '실기 440문항') + '의 문제 글에서 낱말을 찾습니다. 여러 낱말을 띄어 쓰면 모두 들어간 문제를 찾아요.</p>';
+  html += '<p class="note">' + (S.exam === 'f' ? '필기 ' + (S.dupDeleted ? ALL_LIST.f.length : '1,125') + '문항' : '실기 ' + (S.dupDeleted ? ALL_LIST.s.length : '440') + '문항') + '의 문제 글에서 낱말을 찾습니다. 여러 낱말을 띄어 쓰면 모두 들어간 문제를 찾아요.</p>';
   if (S.searchMsg) html += '<p class="note strong">' + esc(S.searchMsg) + '</p>';
   if (S.searchResults) {
     var res = S.searchResults;
@@ -3671,16 +3685,13 @@ function viewList() {
   }
   html += '<div class="listhead">';
   html += '<div class="list-top"><h1 class="list-title">' + esc(info.title) + '</h1>' + rightBtns + '</div>';
-  html += '<p class="list-sub">' + esc(info.sub) + ' · ' + refs.length + '문항' + ((S.keyOnly || S.hideDup) ? ' (필터 적용)' : '') + '</p>';
+  html += '<p class="list-sub">' + esc(info.sub) + ' · ' + refs.length + '문항</p>';
   html += '<p class="list-prog">' + (st.solved ? ('푼 문제 ' + st.solved + ' · 맞힌 문제 ' + st.correct) : '아직 푼 문제가 없어요') + '</p>';
   if (info.oos) html += oosBoxHtml(info.oos);
   html += '</div>';
   if (canMix) {
-    /* 목록 필터 칩: 🔥 1순위 핵심만 토글 · 중복 제외 토글(집중 풀이는 중복이 이미 빠져 있음) */
-    html += '<div class="chips" role="group" aria-label="목록 필터">' +
-      '<button type="button" class="chip' + (S.keyOnly ? ' on' : '') + '" data-act="keyonly" data-v="' + (S.keyOnly ? '0' : '1') + '" aria-pressed="' + (S.keyOnly ? 'true' : 'false') + '">🔥 1순위 핵심만</button>' +
-      (isFocus ? '' : '<button type="button" class="chip' + (S.hideDup ? ' on' : '') + '" data-act="hidedup" aria-pressed="' + (S.hideDup ? 'true' : 'false') + '">중복 제외</button>') +
-      '</div>';
+    /* 중복 제외 칩(집중 풀이는 중복이 이미 빠져 있음) */
+    if (!isFocus) html += '<div class="chips" role="group" aria-label="목록 필터">' + dupChipHtml() + '</div>';
   }
   if (S.listMsg && S.listMsgCtx === mixCtxKey(ctx)) {
     html += '<p class="note listmsg' + (S.listMsgErr ? ' err' : '') + '" id="listmsg" role="status">' + esc(S.listMsg) + '</p>';
@@ -6456,7 +6467,7 @@ function findAct(el) {
   }
   return null;
 }
-/* 목록 필터(🔥 1순위 핵심만 · 중복 제외)를 바꿨을 때 목록을 다시 만든다 */
+/* 중복 삭제 뒤 목록을 다시 만든다 */
 function refreshFilterCtx() {
   if (S.screen === 'list' && S.ctx && S.ctx.mode !== 'search') {
     autoNextClear();
@@ -6484,11 +6495,13 @@ function onClick(e) {
     S.exam = el.getAttribute('data-exam');
     S.listScroll = 0;
     openList({ exam: S.exam, mode: 'focus' });
-  } else if (act === 'keyonly') {
-    S.keyOnly = (el.getAttribute('data-v') === '1');
-    refreshFilterCtx();
   } else if (act === 'hidedup') {
-    S.hideDup = !S.hideDup;
+    if (S.dupDeleted) return;
+    var dn = dupTotalCount();
+    if (!window.confirm('중복 문제 ' + dn + '개를 삭제할까요? 삭제하면 모든 목록에서 빠지고, 다시 켜서 되돌릴 수 없어요.')) return;
+    S.dupDeleted = true;
+    try { LS.setItem('dup:deleted', '1'); } catch (e) {}
+    applyDupDeletion();
     refreshFilterCtx();
   } else if (act === 'ygset') {
     var ysid = el.getAttribute('data-set');
